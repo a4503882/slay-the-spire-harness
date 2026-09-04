@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,13 @@ from .transition import make_snapshot
 
 class H1EvidenceFailure(RuntimeError):
     pass
+
+
+SETTLE_PROOF_FIELDS = {
+    "verification_attempts",
+    "initial_post_state_seq",
+    "settled_post_state_seq",
+}
 
 
 def _object(path: Path) -> dict[str, Any]:
@@ -40,6 +48,77 @@ def _contains_key(value: Any, forbidden: set[str]) -> bool:
     if isinstance(value, list):
         return any(_contains_key(item, forbidden) for item in value)
     return False
+
+
+def _combat_completion_event_matches(
+    before_observation: Any,
+    after_observation: Any,
+    event: dict[str, Any],
+) -> bool:
+    if not isinstance(before_observation, dict) or not isinstance(after_observation, dict):
+        return False
+    before_screen = before_observation.get("screen")
+    before_screen = before_screen if isinstance(before_screen, dict) else {}
+    after_screen = after_observation.get("screen")
+    after_screen = after_screen if isinstance(after_screen, dict) else {}
+    combat_id = before_observation.get("combat_id")
+    before_was_native_combat = (
+        isinstance(before_observation.get("combat"), dict)
+        and before_screen.get("room_phase") == "COMBAT"
+        and isinstance(combat_id, str)
+    )
+    explicit_terminal = after_observation.get("decision_kind") in {"game_over", "victory"}
+    native_combat_ended = (
+        after_observation.get("combat") is None
+        and after_screen.get("room_phase") != "COMBAT"
+    )
+    return (
+        event.get("type") == "combat_completed"
+        and before_was_native_combat
+        and (explicit_terminal or native_combat_ended)
+        and event.get("combat_id") == combat_id
+    )
+
+
+def _proof_matches(
+    *,
+    native: Any,
+    before: Any,
+    after: Any,
+    recorded_proof: Any,
+    snapshots: dict[int, Any],
+) -> bool:
+    if not isinstance(recorded_proof, dict):
+        return False
+    recorded = deepcopy(recorded_proof)
+    settle = {key: recorded.pop(key) for key in list(recorded) if key in SETTLE_PROOF_FIELDS}
+    verified, rebuilt = verify_action_effect(native, before, after)
+    if not verified or recorded != rebuilt:
+        return False
+    if not settle:
+        return True
+    if set(settle) != SETTLE_PROOF_FIELDS:
+        return False
+    attempts = settle["verification_attempts"]
+    initial_seq = settle["initial_post_state_seq"]
+    settled_seq = settle["settled_post_state_seq"]
+    if (
+        not isinstance(attempts, int)
+        or isinstance(attempts, bool)
+        or attempts < 2
+        or not isinstance(initial_seq, int)
+        or isinstance(initial_seq, bool)
+        or not isinstance(settled_seq, int)
+        or isinstance(settled_seq, bool)
+        or not before.state_seq < initial_seq <= settled_seq
+        or settled_seq != after.state_seq
+    ):
+        return False
+    initial = snapshots.get(initial_seq)
+    if initial is None:
+        return False
+    initially_verified, _ = verify_action_effect(native, before, initial)
+    return not initially_verified
 
 
 def verify_h1a_run(run_dir: Path) -> dict[str, Any]:
@@ -79,14 +158,16 @@ def verify_h1a_run(run_dir: Path) -> dict[str, Any]:
     public_documents: list[Any] = []
     decision_kinds: set[str] = set()
     results: list[dict[str, Any]] = []
-    combat_completed = False
+    combat_completion_count = 0
+    combat_completion_events_valid = True
     normalized_trace_matches = True
     verified_effects_match = True
     prior_transition_state_seq: int | None = None
+    prior_transition_observation: dict[str, Any] | None = None
     for transition in transitions:
         observation = transition.get("observation")
         legal = transition.get("legal_actions")
-        public_documents.extend([observation, legal])
+        public_documents.append(transition)
         state_seq = transition.get("state_seq")
         rebuilt = snapshots.get(state_seq) if isinstance(state_seq, int) else None
         if rebuilt is None or rebuilt.observation != observation or rebuilt.legal_actions != legal:
@@ -98,7 +179,14 @@ def verify_h1a_run(run_dir: Path) -> dict[str, Any]:
                 results.append(result)
         for event in transition.get("events", []):
             if isinstance(event, dict) and event.get("type") == "combat_completed":
-                combat_completed = True
+                if _combat_completion_event_matches(
+                    prior_transition_observation,
+                    observation,
+                    event,
+                ):
+                    combat_completion_count += 1
+                else:
+                    combat_completion_events_valid = False
         transition_results = [
             result for result in transition.get("action_results", []) if isinstance(result, dict)
         ]
@@ -116,11 +204,6 @@ def verify_h1a_run(run_dir: Path) -> dict[str, Any]:
                         batch["actions"][0],
                         legal_snapshots[prior_transition_state_seq],
                     )
-                    verified, proof = verify_action_effect(
-                        native,
-                        snapshots[prior_transition_state_seq],
-                        snapshots[state_seq],
-                    )
                     result = transition_results[0]
                     command_hash = sha256_document(
                         {
@@ -129,14 +212,20 @@ def verify_h1a_run(run_dir: Path) -> dict[str, Any]:
                         }
                     )
                     if (
-                        not verified
-                        or result.get("proof") != proof
+                        not _proof_matches(
+                            native=native,
+                            before=snapshots[prior_transition_state_seq],
+                            after=snapshots[state_seq],
+                            recorded_proof=result.get("proof"),
+                            snapshots=snapshots,
+                        )
                         or result.get("native_command_hash") != command_hash
                     ):
                         verified_effects_match = False
                 except Exception:
                     verified_effects_match = False
         prior_transition_state_seq = state_seq if isinstance(state_seq, int) else None
+        prior_transition_observation = observation if isinstance(observation, dict) else None
 
     native_commands = [row.get("native_command") for row in actions if isinstance(row.get("native_command"), str)]
     forbidden_native = [
@@ -162,16 +251,26 @@ def verify_h1a_run(run_dir: Path) -> dict[str, Any]:
                 action_resolution_matches = False
         except Exception:
             action_resolution_matches = False
-    leaked_keys = {"seed", "uuid", "available_commands", "last_move_id", "second_last_move_id"}
+    leaked_keys = {
+        "seed",
+        "uuid",
+        "available_commands",
+        "last_move_id",
+        "second_last_move_id",
+        "native_command",
+        "controller_nonce",
+    }
     checks = {
         "report_passed": report.get("status") == "passed",
         "worker_passed": worker.get("status") == "passed",
         "driver_passed": driver.get("status") == "passed",
-        "one_combat_completed": driver.get("one_combat_completed") is True and combat_completed,
+        "one_combat_completed": driver.get("one_combat_completed") is True
+        and combat_completion_count == 1,
+        "combat_completion_events_valid": combat_completion_events_valid,
         "combat_was_observed": "combat" in decision_kinds,
         "map_was_observed": "map" in decision_kinds,
-        "event_was_observed": "event" in decision_kinds,
-        "post_combat_state_observed": bool(decision_kinds - {"event", "map", "combat"}),
+        "event_was_observed": bool({"event", "neow"} & decision_kinds),
+        "post_combat_state_observed": combat_completion_count == 1,
         "all_action_results_verified": bool(results)
         and all(
             result.get("status") == "accepted"

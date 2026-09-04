@@ -42,10 +42,18 @@ def _combat_completed_between(
     before_observation: dict[str, Any],
     after_observation: dict[str, Any],
 ) -> bool:
-    return before_observation.get("combat") is not None and (
-        after_observation.get("combat") is None
-        or after_observation.get("decision_kind") in {"game_over", "victory"}
+    before_screen = _dict(before_observation.get("screen"))
+    after_screen = _dict(after_observation.get("screen"))
+    before_was_native_combat = (
+        isinstance(before_observation.get("combat"), dict)
+        and before_screen.get("room_phase") == "COMBAT"
     )
+    explicit_terminal = after_observation.get("decision_kind") in {"game_over", "victory"}
+    native_combat_ended = (
+        after_observation.get("combat") is None
+        and after_screen.get("room_phase") != "COMBAT"
+    )
+    return before_was_native_combat and (explicit_terminal or native_combat_ended)
 
 
 class H1Runtime:
@@ -93,6 +101,9 @@ class H1Runtime:
         self._bridge_error_generation = 0
         self._latest_bridge_error: str | None = None
         self._fatal_error: str | None = None
+        self._episode_failure: dict[str, Any] | None = None
+        self._episode_failure_detail: str | None = None
+        self._failure_response_sent = False
         self._reset_called = False
         self._closed = False
         self._abort_requested = False
@@ -127,6 +138,16 @@ class H1Runtime:
         with self._condition:
             return self._abort_requested
 
+    @property
+    def episode_failure(self) -> dict[str, Any] | None:
+        with self._condition:
+            return deepcopy(self._episode_failure)
+
+    @property
+    def failure_stop_pending(self) -> bool:
+        with self._condition:
+            return self._episode_failure is not None and not self._failure_response_sent
+
     def _event(self, event: str, **details: Any) -> None:
         append_jsonl(
             self.run_dir / "bridge-events.jsonl",
@@ -138,10 +159,70 @@ class H1Runtime:
             },
         )
 
+    def _fail_episode(
+        self,
+        *,
+        code: str,
+        detail: str,
+        last_snapshot: StateSnapshot,
+        last_legal_snapshot: LegalActionSnapshot,
+    ) -> None:
+        failure = {
+            "code": code,
+            "last_verified_state_seq": last_snapshot.state_seq,
+            "last_verified_decision_id": last_snapshot.observation.get("decision_id"),
+            "last_verified_observation_hash": last_snapshot.observation.get("observation_hash"),
+            "last_verified_legal_actions_hash": last_snapshot.legal_actions.get(
+                "legal_actions_hash"
+            ),
+        }
+        with self._condition:
+            if self._episode_failure is not None:
+                return
+            # Freeze both public views at the same last verified decision. Any
+            # later bridge document is private failure evidence, never a new
+            # policy-actionable state.
+            self._snapshot = last_snapshot
+            self._legal_snapshot = last_legal_snapshot
+            self._episode_failure = failure
+            self._episode_failure_detail = detail
+            self._closed = True
+            self._condition.notify_all()
+        self._event("episode_failed", **failure, detail=detail)
+
+    def mark_failure_response_sent(self) -> None:
+        """Allow the worker to stop only after the RPC failure reached its caller."""
+
+        with self._condition:
+            if self._episode_failure is None or self._failure_response_sent:
+                return
+            self._failure_response_sent = True
+            self._abort_requested = True
+            self._condition.notify_all()
+
     def ingest_bridge_document(self, document: dict[str, Any]) -> None:
         with self._condition:
             self._raw_receive_count += 1
             receive_index = self._raw_receive_count
+            if self._episode_failure is not None:
+                append_jsonl(
+                    self.run_dir / "late-bridge-documents.jsonl",
+                    {
+                        "schema_version": "sts-late-bridge-document.v1",
+                        "received_at": utc_now(),
+                        "receive_index": receive_index,
+                        "episode_failure": deepcopy(self._episode_failure),
+                        "raw": deepcopy(document),
+                        "non_benchmark": True,
+                    },
+                )
+                self._event(
+                    "bridge_document_ignored_after_episode_failure",
+                    receive_index=receive_index,
+                    failure_code=self._episode_failure.get("code"),
+                )
+                self._condition.notify_all()
+                return
             if not isinstance(document, dict):
                 self._fatal_error = "bridge document is not an object"
                 self._condition.notify_all()
@@ -474,9 +555,19 @@ class H1Runtime:
             self._metrics.configure(seed=seed.upper(), policy_mode=str(params["policy_mode"]))
             try:
                 current = self._command_and_wait(f"start ironclad 0 {seed.upper()}", menu)
-            except Exception:
-                self._reset_called = False
-                raise
+            except Exception as exc:
+                detail = f"{type(exc).__name__}: {exc}"
+                self._fail_episode(
+                    code="START_RUN_OUTCOME_UNKNOWN",
+                    detail=detail,
+                    last_snapshot=menu,
+                    last_legal_snapshot=legal,
+                )
+                raise RpcFailure(
+                    -32015,
+                    "START_RUN_OUTCOME_UNKNOWN",
+                    deepcopy(self._episode_failure),
+                ) from exc
             run = current.observation.get("run")
             if not isinstance(run, dict) or run.get("character_id") != "IRONCLAD" or run.get("ascension") != 0:
                 raise RpcFailure(-32015, "START_RUN_UNVERIFIED")
@@ -485,7 +576,7 @@ class H1Runtime:
                 current=current,
                 submitted_batch=None,
                 action_results=[],
-                events=[{"type": "episode_reset", "seed": seed.upper()}],
+                events=[{"type": "episode_reset"}],
             )
 
     def step(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -590,19 +681,21 @@ class H1Runtime:
                 try:
                     after = self._command_and_wait(native.command, action_before)
                 except Exception as exc:
+                    detail = f"{type(exc).__name__}: {exc}"
                     failure = {
                         "schema_version": "sts-action-result.v1",
                         "requested_action_id": submission.get("action_id") if isinstance(submission, dict) else None,
                         "resolved_action_id": native.action_id,
                         "type": native.action_type,
                         "selector": deepcopy(native.selector),
-                        "status": "native_failed",
-                        "code": "NATIVE_ACTION_FAILED",
-                        "native_accepted": False,
+                        "status": "unverified",
+                        "code": "NATIVE_ACTION_OUTCOME_UNKNOWN",
+                        "native_accepted": None,
                         "verified": False,
-                        "reason": f"{type(exc).__name__}: {exc}",
+                        "reason": detail,
                         "pre_state_seq": action_before.state_seq,
                     }
+                    self._actions_unverified += 1
                     append_jsonl(
                         self.run_dir / "actions.jsonl",
                         {
@@ -612,17 +705,27 @@ class H1Runtime:
                             "action_index": action_index,
                             "state_seq": action_before.state_seq,
                             "decision_id": action_before.observation.get("decision_id"),
-                            "status": "native_failed",
+                            "status": "unverified",
                             "submission": submission,
                             "native_command": native.command,
                             "result": failure,
                         },
                     )
-                    if not results:
-                        raise RpcFailure(-32021, "NATIVE_ACTION_FAILED", {"detail": str(exc)}) from exc
-                    results.append(failure)
-                    stop_reason = "NATIVE_ACTION_FAILED"
-                    break
+                    self._metrics.observe_action_result(failure)
+                    self._fail_episode(
+                        code="NATIVE_ACTION_OUTCOME_UNKNOWN",
+                        detail=detail,
+                        last_snapshot=action_before,
+                        last_legal_snapshot=legal_snapshot,
+                    )
+                    raise RpcFailure(
+                        -32021,
+                        "NATIVE_ACTION_FAILED",
+                        {
+                            "failure_code": "NATIVE_ACTION_OUTCOME_UNKNOWN",
+                            "last_verified_state_seq": action_before.state_seq,
+                        },
+                    ) from exc
 
                 after, verified, proof = self._verify_action_with_settle(
                     native,
@@ -729,12 +832,16 @@ class H1Runtime:
 
     def observe(self) -> dict[str, Any]:
         with self._condition:
+            if self._episode_failure is not None:
+                raise RpcFailure(-32024, "EPISODE_FAILED", deepcopy(self._episode_failure))
             if self._latest_transition is None:
                 raise RpcFailure(-32016, "EPISODE_NOT_RESET")
             return deepcopy(self._latest_transition)
 
     def legal_actions(self) -> dict[str, Any]:
         with self._condition:
+            if self._episode_failure is not None:
+                raise RpcFailure(-32024, "EPISODE_FAILED", deepcopy(self._episode_failure))
             if not self._reset_called or self._legal_snapshot is None:
                 raise RpcFailure(-32016, "EPISODE_NOT_RESET")
             return deepcopy(self._legal_snapshot.document)
@@ -811,11 +918,17 @@ class H1Runtime:
                     "episode_id": self.episode_id,
                     "native_session_id": self.native_session_id,
                     "state_seq": self._snapshot.state_seq if self._snapshot else None,
-                    "ready": self._snapshot is not None and self._fatal_error is None,
+                    "ready": (
+                        self._snapshot is not None
+                        and self._fatal_error is None
+                        and self._episode_failure is None
+                        and not self._closed
+                    ),
                     "reset_called": self._reset_called,
                     "close_requested": self._closed,
                     "bridge_error_count": self._bridge_error_count,
                     "fatal_error": self._fatal_error,
+                    "episode_failure": deepcopy(self._episode_failure),
                     "bridge": (
                         deepcopy(self._snapshot.observation.get("bridge"))
                         if self._snapshot is not None
@@ -887,7 +1000,14 @@ class H1Runtime:
                 "final_chain_hash": final_chain,
                 "close_requested": self._closed,
                 "abort_requested": self._abort_requested,
-                "error": error or self._fatal_error,
+                "episode_failure": deepcopy(self._episode_failure),
+                "error": error
+                or self._fatal_error
+                or (
+                    self._episode_failure_detail
+                    if self._episode_failure_detail is not None
+                    else None
+                ),
                 "metrics": self._metrics.document(
                     state_count=self._snapshot.state_seq if self._snapshot else 0,
                     decision_count=self._transition_index,

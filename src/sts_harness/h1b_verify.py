@@ -79,6 +79,34 @@ def _contains_key(value: Any, forbidden: set[str]) -> bool:
     return False
 
 
+def _combat_completion_event_matches(
+    before_observation: Any,
+    after_observation: Any,
+    event: dict[str, Any],
+) -> bool:
+    if not isinstance(before_observation, dict) or not isinstance(after_observation, dict):
+        return False
+    before_screen = _dict(before_observation.get("screen"))
+    after_screen = _dict(after_observation.get("screen"))
+    combat_id = before_observation.get("combat_id")
+    before_was_native_combat = (
+        isinstance(before_observation.get("combat"), dict)
+        and before_screen.get("room_phase") == "COMBAT"
+        and isinstance(combat_id, str)
+    )
+    explicit_terminal = after_observation.get("decision_kind") in {"game_over", "victory"}
+    native_combat_ended = (
+        after_observation.get("combat") is None
+        and after_screen.get("room_phase") != "COMBAT"
+    )
+    return (
+        event.get("type") == "combat_completed"
+        and before_was_native_combat
+        and (explicit_terminal or native_combat_ended)
+        and event.get("combat_id") == combat_id
+    )
+
+
 def _rebuild_snapshots(
     raw_rows: list[dict[str, Any]],
     episode_id: str,
@@ -178,12 +206,15 @@ def _verify_episode(run_dir: Path, expected_mode: str) -> dict[str, Any]:
     public_documents: list[Any] = []
     transition_results: list[dict[str, Any]] = []
     decision_kinds: set[str] = set()
+    combat_completion_count = 0
+    combat_completion_events_valid = True
+    prior_transition_observation: dict[str, Any] | None = None
     for transition in transitions:
         state_seq = transition.get("state_seq")
         rebuilt = snapshots.get(state_seq) if isinstance(state_seq, int) else None
         observation = transition.get("observation")
         legal_actions = transition.get("legal_actions")
-        public_documents.extend((observation, legal_actions))
+        public_documents.append(transition)
         if (
             rebuilt is None
             or rebuilt.observation != observation
@@ -200,6 +231,17 @@ def _verify_episode(run_dir: Path, expected_mode: str) -> dict[str, Any]:
                 transition_results.append(result)
             else:
                 normalized_trace_matches = False
+        for event in transition.get("events", []):
+            if isinstance(event, dict) and event.get("type") == "combat_completed":
+                if _combat_completion_event_matches(
+                    prior_transition_observation,
+                    observation,
+                    event,
+                ):
+                    combat_completion_count += 1
+                else:
+                    combat_completion_events_valid = False
+        prior_transition_observation = observation if isinstance(observation, dict) else None
 
     action_resolution_matches = True
     action_proofs_recompute = True
@@ -276,6 +318,7 @@ def _verify_episode(run_dir: Path, expected_mode: str) -> dict[str, Any]:
         ),
         "native_action_resolution_matches": action_resolution_matches,
         "semantic_action_proofs_recompute": action_proofs_recompute,
+        "combat_completion_events_valid": combat_completion_events_valid,
         "audit_results_match_transitions": audit_results_match_transitions,
         "action_counts_match": worker.get("actions_attempted") == len(transition_results)
         and worker.get("actions_accepted") == len(transition_results)
@@ -302,7 +345,8 @@ def _verify_episode(run_dir: Path, expected_mode: str) -> dict[str, Any]:
         "metrics_match_worker": worker.get("metrics") == metrics,
         "combat_metrics_coherent": isinstance(metrics.get("combats_entered"), int)
         and isinstance(metrics.get("combats_completed"), int)
-        and 0 <= metrics["combats_completed"] <= metrics["combats_entered"],
+        and 0 <= metrics["combats_completed"] <= metrics["combats_entered"]
+        and metrics["combats_completed"] == combat_completion_count,
         "model_metrics_explicitly_unavailable": model_metrics_unavailable,
         "terminal_native_state": transitions[-1].get("terminal") is True
         and _dict(transitions[-1].get("observation")).get("decision_kind")

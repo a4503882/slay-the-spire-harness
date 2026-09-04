@@ -144,17 +144,53 @@ def verify_action_effect(
 
     if action_type == "choose_map_node":
         selected = action.payload.get("map_node_id")
+        post_map = _dict(after_observation.get("map"))
         post_choice = _dict(_dict(after_observation.get("screen")).get("map_choice"))
-        current = _dict(post_choice.get("current_node")).get("map_node_id")
+        current_node = _dict(post_map.get("current_node"))
+        if not current_node:
+            # Historical bridge exports exposed current_node only while the map
+            # screen itself was open. The current bridge exports it at all
+            # stable in-run states; retain the screen fallback for fixtures and
+            # explicit map-to-map transitions.
+            current_node = _dict(post_choice.get("current_node"))
+        current = current_node.get("map_node_id")
         room_changed = after_observation.get("room_id") != before_observation.get("room_id")
+        selector = _dict(action.selector)
+        boss_selected = selector.get("boss") is True
+        post_screen = _screen(after)
+        post_room_type = post_screen.get("room_type")
+        post_room_phase = post_screen.get("room_phase")
+        target_evidence_available = isinstance(current, str)
+        target_matches = current == selected
+        target_conflicts = (
+            not boss_selected and target_evidence_available and not target_matches
+        )
+        boss_room_matches = (
+            boss_selected
+            and room_changed
+            and post_room_type == "MonsterRoomBoss"
+            and post_room_phase == "COMBAT"
+        )
         proof.update(
             {
                 "selected_map_node_id": selected,
                 "post_current_map_node_id": current,
                 "room_changed": room_changed,
+                "target_evidence_available": target_evidence_available,
+                "target_matches": target_matches,
+                "target_conflicts": target_conflicts,
+                "boss_selected": boss_selected,
+                "post_room_type": post_room_type,
+                "post_room_phase": post_room_phase,
+                "boss_room_matches": boss_room_matches,
             }
         )
-        return current == selected or room_changed, proof
+        if boss_selected:
+            return boss_room_matches, proof
+        # A generic room change is not proof that the requested branch was
+        # taken. Missing target evidence and an explicit different node are
+        # both unverified outcomes.
+        return target_matches, proof
 
     if action_type in {"use_potion", "discard_potion"}:
         slot_id = action.payload.get("potion_slot_id")

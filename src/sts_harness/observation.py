@@ -8,10 +8,11 @@ from typing import Any
 from .canonical import sha256_document
 
 
-BRIDGE_VERSION = "1.2.1-sts-harness.2"
+BRIDGE_VERSION = "1.2.1-sts-harness.3"
 BRIDGE_PROTOCOL_VERSION = "communicationmod-harness.v2"
 SUPPORTED_BRIDGE_PROTOCOLS = {
     ("1.2.1-sts-harness.1", "communicationmod-harness.v1"),
+    ("1.2.1-sts-harness.2", "communicationmod-harness.v2"),
     (BRIDGE_VERSION, BRIDGE_PROTOCOL_VERSION),
 }
 OBSERVATION_SCHEMA_VERSION = "sts-observation.v1"
@@ -609,6 +610,11 @@ class StateNormalizer:
             nodes = [self._node(node) for node in _rows(game.get("map"))]
             observation["map"] = {
                 "nodes": sorted(nodes, key=lambda node: (node["y"], node["x"])),
+                "current_node": (
+                    self._node(game["current_node"])
+                    if isinstance(game.get("current_node"), dict)
+                    else None
+                ),
             }
 
         combat = _dict(game.get("combat_state"))

@@ -39,7 +39,9 @@ class _RequestHandler(socketserver.BaseRequestHandler):
         except OSError:
             return
         finally:
-            if method in {"env.close", "quit"} and runtime.close_requested:
+            if runtime.failure_stop_pending:
+                runtime.mark_failure_response_sent()
+            elif method in {"env.close", "quit"} and runtime.close_requested:
                 runtime.mark_close_response_sent()
 
 
@@ -88,4 +90,3 @@ class H1RpcServer:
         self._server.shutdown()
         self._server.server_close()
         self._thread.join(timeout=5.0)
-

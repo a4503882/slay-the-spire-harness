@@ -186,13 +186,13 @@ $environment = [ordered]@{
         sha256 = $requiredHashes[$baseModJar]
     }
     bridge = [ordered]@{
-        version = '1.2.1-sts-harness.2'
+        version = '1.2.1-sts-harness.3'
         protocol_version = 'communicationmod-harness.v2'
         upstream_commit = '5e417eb189530986b9047a3c9426889fb261d146'
         sha256 = $bridgeHash
     }
     harness = [ordered]@{
-        version = '0.1.0'
+        version = '0.3.1'
         python = $pythonPath
         files = $harnessFiles
     }

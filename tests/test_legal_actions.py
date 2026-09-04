@@ -11,6 +11,7 @@ from sts_harness.legal_actions import (
     validate_action_submission,
 )
 from sts_harness.observation import StateNormalizer
+from h1b_fixtures import raw_state
 
 
 def _card(card_id: str, uuid: str, card_type: str, target: bool) -> dict:
@@ -187,3 +188,84 @@ def test_map_choices_use_stable_node_ids() -> None:
         {"map_node_id": "node_2_0"},
     ]
     assert snapshot.native_actions[map_actions[1]["action_id"]].command == "choose 1"
+
+
+@pytest.mark.parametrize(
+    ("options", "choices", "expected_labels"),
+    [
+        (
+            [
+                {"text": "Buy", "label": "Buy", "disabled": True},
+                {"text": "Leave", "label": "Leave", "disabled": False, "choice_index": 0},
+            ],
+            ["leave"],
+            ["Leave"],
+        ),
+        (
+            [
+                {"text": "Heal", "label": "Heal", "disabled": False, "choice_index": 0},
+                {"text": "Buy", "label": "Buy", "disabled": True},
+                {"text": "Leave", "label": "Leave", "disabled": False, "choice_index": 1},
+            ],
+            ["heal", "leave"],
+            ["Heal", "Leave"],
+        ),
+        (
+            [
+                {"text": "Buy", "label": "Buy", "disabled": True},
+                {"text": "Leave", "label": "Leave", "disabled": False, "choice_index": 0},
+                {"text": "Fight", "label": "Fight", "disabled": True},
+            ],
+            ["leave"],
+            ["Leave"],
+        ),
+    ],
+)
+def test_event_choices_join_enabled_native_choices_by_choice_index(
+    options: list[dict],
+    choices: list[str],
+    expected_labels: list[str],
+) -> None:
+    raw = raw_state(
+        "EVENT",
+        screen_state={
+            "event_id": "Index Test",
+            "event_name": "Index Test",
+            "body_text": "Choose",
+            "options": options,
+        },
+        choices=choices,
+        commands=["choose", "state"],
+        room_type="EventRoom",
+        room_phase="EVENT",
+    )
+    observation = StateNormalizer("ep_event", "native_event").normalize(raw, 1)
+    snapshot = build_legal_actions(raw, observation)
+    actions = [
+        action for action in snapshot.document["actions"] if action["type"] == "choose_option"
+    ]
+
+    assert [action["selector"]["label"] for action in actions] == expected_labels
+    assert [snapshot.native_actions[action["action_id"]].command for action in actions] == [
+        f"choose {index}" for index in range(len(expected_labels))
+    ]
+
+
+def test_event_choice_without_an_explicit_option_index_fails_closed() -> None:
+    raw = raw_state(
+        "EVENT",
+        screen_state={
+            "event_id": "Malformed Index Test",
+            "event_name": "Malformed Index Test",
+            "body_text": "Choose",
+            "options": [{"text": "Leave", "label": "Leave", "disabled": False}],
+        },
+        choices=["leave"],
+        commands=["choose", "state"],
+        room_type="EventRoom",
+        room_phase="EVENT",
+    )
+    observation = StateNormalizer("ep_event", "native_event").normalize(raw, 1)
+    snapshot = build_legal_actions(raw, observation)
+
+    assert snapshot.document["actions"] == []

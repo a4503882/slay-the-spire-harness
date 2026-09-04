@@ -550,14 +550,21 @@ def build_legal_actions(raw: dict[str, Any], observation: dict[str, Any]) -> Leg
                         "occurrence_ordinal": index,
                     },
                 )
-        else:
-            disabled_by_index = {
-                option.get("choice_index"): option.get("disabled") is True
-                for option in event_options
-                if isinstance(option.get("choice_index"), int)
-            }
+        elif decision_kind in {"event", "neow"}:
+            options_by_choice_index: dict[int, dict[str, Any] | None] = {}
+            for option in event_options:
+                choice_index = option.get("choice_index")
+                if not isinstance(choice_index, int) or isinstance(choice_index, bool):
+                    continue
+                # Duplicate native ordinals are contradictory. Keep the public
+                # action set fail-closed instead of choosing one by array order.
+                if choice_index in options_by_choice_index:
+                    options_by_choice_index[choice_index] = None
+                else:
+                    options_by_choice_index[choice_index] = option
             for index, choice in enumerate(choices):
-                if disabled_by_index.get(index) is True:
+                option = options_by_choice_index.get(index)
+                if not isinstance(option, dict) or option.get("disabled") is not False:
                     continue
                 choice_id = choice.get("choice_id")
                 if not isinstance(choice_id, str):
@@ -566,6 +573,24 @@ def build_legal_actions(raw: dict[str, Any], observation: dict[str, Any]) -> Leg
                 add(
                     "choose_option",
                     payload,
+                    f"choose {index}",
+                    str(option.get("label") or choice.get("label", choice_id)),
+                    selector={
+                        "schema_version": "sts-action-selector.v1",
+                        "type": "choose_option",
+                        "decision_kind": decision_kind,
+                        "choice_ordinal": index,
+                        "label": option.get("label") or choice.get("label"),
+                    },
+                )
+        else:
+            for index, choice in enumerate(choices):
+                choice_id = choice.get("choice_id")
+                if not isinstance(choice_id, str):
+                    continue
+                add(
+                    "choose_option",
+                    {"choice_id": choice_id},
                     f"choose {index}",
                     str(choice.get("label", choice_id)),
                     selector={

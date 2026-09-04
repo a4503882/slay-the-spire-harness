@@ -13,8 +13,8 @@ def test_observation_hash_is_documented_as_run_local_not_cross_run_parity() -> N
         encoding="utf-8"
     )
 
-    assert "`observation_hash` is intentionally valid only inside one run" in readme
-    assert "never as an H1-B cross-run replay checkpoint" in readme
+    assert "`observation_hash` is deliberately **run-local**" in readme
+    assert "Never use it as a cross-run checkpoint" in readme
     assert "`observation_hash` is deliberately **run-local**" in spec
     assert "Live replay MUST NOT compare `observation_hash` directly" in spec
     assert "separately versioned replay-checkpoint projection" in spec

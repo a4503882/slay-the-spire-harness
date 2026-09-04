@@ -19,8 +19,8 @@ The normative design is in [`SPEC.md`](SPEC.md).
 | H1-C tactical solver | Not implemented | No result or performance claim |
 | H2 model adapters and operator UI | Not started | Out of current scope |
 
-Current Harness version: `0.3.0`. Current specification version:
-`0.3.0-draft`.
+Current Harness version: `0.3.1`. Current specification version:
+`0.3.1-draft`.
 
 ## Supported target
 
@@ -30,7 +30,7 @@ Current Harness version: `0.3.0`. Current specification version:
 - serial execution: one isolated native process per formal episode
 - ModTheSpire `3.30.3`
 - BaseMod `5.56.0`
-- CommunicationMod fork `1.2.1-sts-harness.2`
+- CommunicationMod fork `1.2.1-sts-harness.3`
 - bridge protocol `communicationmod-harness.v2`
 - bridge upstream base commit
   `5e417eb189530986b9047a3c9426889fb261d146`
@@ -67,11 +67,11 @@ process-tree configuration is correct.
 
 Exact test counts and native-run results belong to the immutable milestone
 acceptance reports linked above, so routine test additions do not make this
-README stale. The current accepted bridge artifact is 358,413 bytes with
-SHA-256:
+README stale. The current locally built corrective bridge artifact is 358,426
+bytes with SHA-256:
 
 ```text
-2C624F16E564902A572D421E2526E31271165B2B5B793861844DAAC76683B4DD
+7E01DF32B9F6EB6F0E73964412F5AD77040B1174DF49EF3317966963540AF951
 ```
 
 ## Formal native runs

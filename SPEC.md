@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Specification version | `0.3.0-draft` |
+| Specification version | `0.3.1-draft` |
 | Target game | Slay the Spire 1 for Windows/Steam |
 | Initial gameplay scope | Vanilla Ironclad, Ascension 0 |
 | Initial integration | ModTheSpire + BaseMod + a pinned CommunicationMod-compatible bridge |
@@ -414,6 +414,10 @@ It MUST hide or neutralize:
 
 The seed MAY be recorded in restricted episode metadata. A later benchmark
 profile MAY explicitly expose it, but its results must be labeled separately.
+The complete object delivered by any public reset, observe, or step method MUST
+obey this boundary. Hiding a field from `observation` is insufficient if the
+same field appears in `events`, action results, proofs, errors, replay
+checkpoints, or another policy-visible sibling object.
 
 ### 12.2 `omniscient_debug.v1`
 
@@ -480,6 +484,12 @@ language. A choice should include its ordinal, normalized semantic kind, and
 display text. Map nodes MUST use stable act-local coordinates plus a Harness
 node ID.
 
+For native event exports, `choice_list` may contain only enabled choices while
+the structured option list also contains disabled buttons. The Harness MUST
+join these structures by the option's explicit native `choice_index`; it MUST
+NOT use the structured option array position. Missing, duplicate, disabled, or
+contradictory indices fail closed.
+
 ## 14. Observation contract
 
 ### 14.1 Top-level shape
@@ -545,6 +555,9 @@ The `map` object MUST distinguish:
 - boss identity only when the game visibly reveals it.
 
 Only directly reachable nodes may appear as `choose_map_node` legal actions.
+The bridge MUST export the exact current map node at every stable in-run state
+where the native game has one, not only while the map screen is open. This field
+is player-visible position evidence used to verify the selected branch.
 
 ### 14.4 Combat scope
 
@@ -793,6 +806,14 @@ The executor MUST:
 8. stop on terminal state, room change, unexpected modal choice, stale identity,
    timeout, unsupported screen, or invalid next action.
 
+If a native command was emitted but its post-state does not arrive before the
+command deadline, the action outcome is unknown. The Harness MUST fail and
+close that episode, freeze public observation/legal-action reads at no later
+than the last verified state, and reject further policy actions. A late native
+document may be retained only as private non-benchmark failure evidence. It
+MUST NOT silently advance one public view, reopen the episode, or trigger an
+automatic retry.
+
 `stop_on_failure` MUST be `true` for model submissions in v1. Earlier successful
 actions remain successful and audited. The result MUST be labeled
 `PARTIAL_SUCCESS` rather than rolled back or reported as a full failure.
@@ -939,6 +960,9 @@ caller must close the episode and create a fresh process.
 
 Read-only. Returns the latest normalized transition snapshot. It MUST NOT send a
 native state-changing command or start a model turn.
+After an unresolved emitted native command has failed the episode,
+`env.observe` and `get_legal_actions` MUST return `EPISODE_FAILED` rather than
+advertise an actionable state. `bridge.status.ready` MUST be `false`.
 
 ### 20.3 `env.step`
 
@@ -1019,8 +1043,10 @@ Examples:
   in-play/limbo state, energy/cost semantics are coherent, and a modal follow-up
   is represented when generated;
 - `end_turn`: turn ownership advanced or the combat terminated;
-- `choose_map_node`: the selected node became current or the corresponding room
-  transition began;
+- `choose_map_node`: the selected node became the bridge-exported current node;
+  a boss choice instead requires an exact boss-room transition. A generic room
+  change is supporting context only and cannot override a missing or
+  contradictory target;
 - `buy_item`: gold and inventory changed consistently and the item disappeared
   from the current shop;
 - `use_potion`: the potion slot changed and the native effect or transition is
@@ -1633,6 +1659,8 @@ codes include:
 - `ACTION_NOT_LEGAL`;
 - `ACTION_PRECONDITION_FAILED`;
 - `ACTION_UNVERIFIED`;
+- `NATIVE_ACTION_OUTCOME_UNKNOWN`;
+- `EPISODE_FAILED`;
 - `ACTION_PARTIAL_SUCCESS`;
 - `MODEL_CATALOG_ERROR`;
 - `MODEL_SESSION_ERROR`;
@@ -1684,6 +1712,7 @@ Required coverage includes:
 - canonicalization vectors;
 - raw-state normalization;
 - fairness allowlist and hidden-field leak tests;
+- whole-public-transition hidden-field leak tests, including events and errors;
 - stable ID generation;
 - every action schema and invalid-field case;
 - legal-action generation for every normalized screen kind;
@@ -1713,7 +1742,9 @@ Fixtures MUST cover at least:
 - card reward and skip;
 - combat reward with multiple reward types;
 - map branching;
-- event choices;
+- map target match, target contradiction, and missing-target evidence;
+- event choices with disabled options before, between, and around enabled
+  choices;
 - shop purchases and removal;
 - rest-site choices;
 - treasure and boss reward;
@@ -1940,8 +1971,14 @@ H2 passes only when:
    It does not compare `observation_hash`, `legal_actions_hash`,
    `transition_hash`, or `chain_hash` across runs.
 10. Player-visible card, relic, and potion names/descriptions and actionable
-    current card values are included in the H1-B projection. Raw native
-    identities and hidden state remain excluded from policy observations.
+     current card values are included in the H1-B projection. Raw native
+     identities and hidden state remain excluded from policy observations.
+11. The post-review corrective bridge is `1.2.1-sts-harness.3` and retains
+    protocol `communicationmod-harness.v2`. It additively exports the exact
+    current map node at all stable in-run states so map-action verification can
+    require target identity rather than infer success from any room change. The
+    reproducible corrective JAR SHA-256 is
+    `7E01DF32B9F6EB6F0E73964412F5AD77040B1174DF49EF3317966963540AF951`.
 
 The accepted evidence for these decisions is indexed in
 `docs/H1B_ACCEPTANCE.md`.

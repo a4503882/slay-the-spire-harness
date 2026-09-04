@@ -19,6 +19,28 @@ def _rows(value: Any) -> list[dict[str, Any]]:
     return [row for row in value if isinstance(row, dict)] if isinstance(value, list) else []
 
 
+def _verified_combat_completion_transition(
+    transition: dict[str, Any],
+    expected_combat_id: str | None,
+) -> bool:
+    observation = transition.get("observation")
+    if not isinstance(observation, dict):
+        return False
+    screen = observation.get("screen")
+    screen = screen if isinstance(screen, dict) else {}
+    explicit_terminal = observation.get("decision_kind") in {"game_over", "victory"}
+    native_combat_ended = (
+        observation.get("combat") is None and screen.get("room_phase") != "COMBAT"
+    )
+    if not (explicit_terminal or native_combat_ended):
+        return False
+    return any(
+        event.get("type") == "combat_completed"
+        and event.get("combat_id") == expected_combat_id
+        for event in _rows(transition.get("events"))
+    )
+
+
 def _choose_action(transition: dict[str, Any]) -> dict[str, Any]:
     observation = transition.get("observation")
     legal = transition.get("legal_actions")
@@ -88,6 +110,7 @@ def run_baseline(
     client = H1Client.from_descriptor(descriptor, timeout_seconds=min(60.0, timeout_seconds))
     transition: dict[str, Any] | None = None
     seen_combat = False
+    active_combat_id: str | None = None
     decision_count = 0
     combat_action_count = 0
     completed = False
@@ -113,13 +136,21 @@ def run_baseline(
         while decision_count < max_decisions:
             observation = transition["observation"]
             decision_kind = observation.get("decision_kind")
-            if decision_kind == "combat":
+            if isinstance(observation.get("combat"), dict):
                 seen_combat = True
-            elif seen_combat:
-                events = _rows(transition.get("events"))
-                if any(event.get("type") == "combat_completed" for event in events):
-                    completed = True
-                    break
+                combat_id = observation.get("combat_id")
+                if isinstance(combat_id, str):
+                    active_combat_id = combat_id
+            if seen_combat and _verified_combat_completion_transition(
+                transition,
+                active_combat_id,
+            ):
+                completed = True
+                break
+            if seen_combat and observation.get("combat") is None and decision_kind not in {
+                "game_over",
+                "victory",
+            }:
                 raise BaselineFailure(
                     f"combat ended without a verified completion event: {decision_kind}"
                 )
@@ -213,4 +244,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

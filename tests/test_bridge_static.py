@@ -29,7 +29,7 @@ def test_bridge_streams_use_explicit_utf8_and_eof_terminates() -> None:
 
 def test_bridge_build_is_pinned_and_has_no_fixed_post_package_copy() -> None:
     pom = (BRIDGE / "pom.xml").read_text(encoding="utf-8")
-    assert "1.2.1-sts-harness.2" in pom
+    assert "1.2.1-sts-harness.3" in pom
     assert "maven-shade-plugin" in pom
     assert "<version>3.6.2</version>" in pom
     assert "<createDependencyReducedPom>false</createDependencyReducedPom>" in pom
@@ -48,6 +48,15 @@ def test_bridge_filters_completed_combat_rewards_from_state_and_choices() -> Non
     assert "isHarnessRewardAvailable(reward)" in choices
     assert "harnessConsumedRewards.add(reward)" in choices
     assert "availableRewards.get(choice)" in choices
+
+
+def test_bridge_exports_current_map_node_outside_the_map_screen() -> None:
+    converter = (BRIDGE / "src/main/java/communicationmod/GameStateConverter.java").read_text(
+        encoding="utf-8"
+    )
+    game_state = converter.split("private static HashMap<String, Object> getGameState()", 1)[1]
+    game_state = game_state.split("private static HashMap<String, Object> getRoomState()", 1)[0]
+    assert 'state.put("current_node", convertMapRoomNodeToJson(AbstractDungeon.getCurrMapNode()))' in game_state
 
 
 def test_bridge_waits_for_persistent_effects_and_boss_relic_equip() -> None:

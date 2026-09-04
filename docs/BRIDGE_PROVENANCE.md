@@ -8,7 +8,10 @@ The M-1 bridge is a local fork of
 - upstream version: `1.2.1`
 - upstream license: MIT; retained in `vendor/CommunicationMod/LICENSE`
 - H1-A bridge version: `1.2.1-sts-harness.1`
-- current H1-B bridge version: `1.2.1-sts-harness.2`
+- H1-B accepted bridge version: `1.2.1-sts-harness.2`
+- current corrective bridge version: `1.2.1-sts-harness.3`
+- current corrective bridge SHA-256:
+  `7E01DF32B9F6EB6F0E73964412F5AD77040B1174DF49EF3317966963540AF951`
 
 The local M-1 patch is intentionally narrow:
 
@@ -26,6 +29,9 @@ The local M-1 patch is intentionally narrow:
 - H1-B adds player-visible card base/current values and visible descriptions for
   cards, relics, and potions; this additive raw protocol revision is
   `communicationmod-harness.v2`;
+- the corrective `.3` build keeps protocol v2 and exports the exact current map
+  node at every stable in-run state so target-specific map verification remains
+  possible after the map screen closes;
 - consumed combat rewards are tracked by native reward identity so a completed
   card reward cannot reappear after the stock game resets its `isDone` flag;
 - delayed card-obtain effects and temporary living-monster `DEBUG` intents are

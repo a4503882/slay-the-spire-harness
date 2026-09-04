@@ -39,7 +39,7 @@ import java.util.HashMap;
 
 public class GameStateConverter {
 
-    private static final String HARNESS_BRIDGE_VERSION = "1.2.1-sts-harness.2";
+    private static final String HARNESS_BRIDGE_VERSION = "1.2.1-sts-harness.3";
     private static final String HARNESS_PROTOCOL_VERSION = "communicationmod-harness.v2";
 
     /**
@@ -90,6 +90,7 @@ public class GameStateConverter {
      * - "deck" (list): A list of the cards in the player's deck
      * - "potions" (list): A list of the player's potions (empty slots are PotionSlots)
      * - "map" (list): The current dungeon map
+     * - "current_node" (object, optional): The exact current map node whenever one exists
      * - "keys" (object): Contains booleans for each of the three keys to reach Act 4
      * Sometimes present:
      * - "current_action" (list): The class name of the action in the action manager queue, if not empty
@@ -141,6 +142,9 @@ public class GameStateConverter {
         state.put("potions", potions);
 
         state.put("map", convertMapToJson());
+        if (AbstractDungeon.getCurrMapNode() != null) {
+            state.put("current_node", convertMapRoomNodeToJson(AbstractDungeon.getCurrMapNode()));
+        }
         if(CommandExecutor.isChooseCommandAvailable()) {
             state.put("choice_list", ChoiceScreenUtils.getCurrentChoiceList());
         }

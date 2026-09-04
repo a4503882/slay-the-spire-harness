@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from sts_harness.h1_baseline import _verified_combat_completion_transition
 from sts_harness.legal_actions import submission_from_public_action
 from sts_harness.rpc_protocol import RpcFailure
 from sts_harness.runtime import H1Runtime, _combat_completed_between
@@ -39,15 +40,41 @@ def _step_params(transition: dict, action: dict) -> dict:
     }
 
 
-def test_combat_modal_is_not_counted_as_combat_completion() -> None:
-    before = {"decision_kind": "combat", "combat": {"turn": 1}}
-    modal = {"decision_kind": "card_reward", "combat": {"turn": 1}}
-    terminal = {"decision_kind": "game_over", "combat": {"turn": 8}}
-    reward = {"decision_kind": "combat_reward", "combat": None}
+@pytest.mark.parametrize("modal_kind", ["hand_select", "grid_select", "card_reward"])
+def test_combat_modal_is_not_counted_as_combat_completion(modal_kind: str) -> None:
+    before = {
+        "decision_kind": "combat",
+        "combat_id": "combat_0001",
+        "combat": {"turn": 1, "monsters": [{"current_hp": 40}]},
+        "screen": {"room_phase": "COMBAT"},
+    }
+    modal = {
+        "decision_kind": modal_kind,
+        "combat_id": "combat_0001",
+        "combat": {"turn": 1, "monsters": [{"current_hp": 40}]},
+        "screen": {"room_phase": "COMBAT"},
+    }
+    terminal = {
+        "decision_kind": "game_over",
+        "combat_id": "combat_0001",
+        "combat": {"turn": 8},
+        "screen": {"room_phase": "COMBAT"},
+    }
+    reward = {
+        "decision_kind": "combat_reward",
+        "combat_id": None,
+        "combat": None,
+        "screen": {"room_phase": "COMPLETE"},
+    }
 
     assert _combat_completed_between(before, modal) is False
     assert _combat_completed_between(before, terminal) is True
     assert _combat_completed_between(before, reward) is True
+    forged_transition = {
+        "observation": modal,
+        "events": [{"type": "combat_completed", "combat_id": "combat_0001"}],
+    }
+    assert _verified_combat_completion_transition(forged_transition, "combat_0001") is False
 
 
 def test_runtime_reset_step_observe_and_stale_guard(tmp_path: Path) -> None:
@@ -91,6 +118,16 @@ def test_runtime_reset_step_observe_and_stale_guard(tmp_path: Path) -> None:
     )
     assert reset["transition_index"] == 0
     assert reset["observation"]["decision_kind"] == "combat"
+    assert reset["events"] == [{"type": "episode_reset"}]
+
+    def contains_seed_key(value: object) -> bool:
+        if isinstance(value, dict):
+            return "seed" in value or any(contains_seed_key(item) for item in value.values())
+        if isinstance(value, list):
+            return any(contains_seed_key(item) for item in value)
+        return False
+
+    assert contains_seed_key(reset) is False
     action = reset["legal_actions"]["actions"][0]
     stepped = runtime.dispatch("env.step", _step_params(reset, action))
     assert stepped["transition_index"] == 1
@@ -110,6 +147,68 @@ def test_runtime_reset_step_observe_and_stale_guard(tmp_path: Path) -> None:
     stale = _step_params(reset, action)
     with pytest.raises(RpcFailure, match="STALE_OR_FOREIGN_DECISION"):
         runtime.dispatch("env.step", stale)
+
+
+def test_action_timeout_closes_episode_and_ignores_late_native_state(tmp_path: Path) -> None:
+    commands: list[str] = []
+    holder: dict[str, H1Runtime] = {}
+
+    def sink(command: str) -> None:
+        commands.append(command)
+        if command.startswith("start "):
+            holder["runtime"].ingest_bridge_document(combat_raw())
+
+    runtime = H1Runtime(
+        run_dir=tmp_path,
+        episode_id="ep_timeout",
+        native_session_id="native_timeout",
+        environment_fingerprint_id="sha256:environment",
+        controller_nonce="secret",
+        command_sink=sink,
+        state_timeout_seconds=0.01,
+    )
+    holder["runtime"] = runtime
+    runtime.ingest_bridge_document(_menu_raw())
+    reset = runtime.dispatch(
+        "env.reset",
+        {
+            "controller_nonce": "secret",
+            "character_id": "IRONCLAD",
+            "ascension": 0,
+            "seed": "AMIYA20260904",
+            "fairness_profile": "player_visible.v1",
+            "policy_mode": "scripted",
+            "max_episode_decisions": 10,
+            "max_episode_seconds": 60,
+        },
+    )
+    action = reset["legal_actions"]["actions"][0]
+
+    with pytest.raises(RpcFailure, match="NATIVE_ACTION_FAILED") as failure:
+        runtime.dispatch("env.step", _step_params(reset, action))
+
+    assert failure.value.data["failure_code"] == "NATIVE_ACTION_OUTCOME_UNKNOWN"
+    assert runtime.close_requested is True
+    status = runtime.dispatch("bridge.status", {})
+    assert status["ready"] is False
+    assert status["close_requested"] is True
+    assert status["state_seq"] == reset["state_seq"]
+    assert status["episode_failure"]["code"] == "NATIVE_ACTION_OUTCOME_UNKNOWN"
+
+    late = deepcopy(combat_raw())
+    late["game_state"]["combat_state"]["hand"] = late["game_state"]["combat_state"]["hand"][1:]
+    late["game_state"]["combat_state"]["player"]["energy"] = 2
+    runtime.ingest_bridge_document(late)
+
+    status_after_late = runtime.dispatch("bridge.status", {})
+    assert status_after_late["state_seq"] == reset["state_seq"]
+    assert status_after_late["ready"] is False
+    with pytest.raises(RpcFailure, match="EPISODE_FAILED"):
+        runtime.dispatch("env.observe", {})
+    with pytest.raises(RpcFailure, match="EPISODE_FAILED"):
+        runtime.dispatch("get_legal_actions", {})
+    assert (tmp_path / "late-bridge-documents.jsonl").is_file()
+    assert commands == ["start ironclad 0 AMIYA20260904", "play 1 0"]
 
 
 def test_runtime_rejects_wrong_controller_nonce_without_command(tmp_path: Path) -> None:

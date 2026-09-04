@@ -121,6 +121,13 @@ def run() -> int:
             ):
                 break
 
+        episode_failure = runtime.episode_failure
+        if episode_failure is not None:
+            detail = str(runtime.summary(status="failed").get("error") or episode_failure.get("code"))
+            runtime.write_summary(status="failed", error=detail)
+            sys.stderr.write("H1_WORKER_FAILED " + detail + "\n")
+            sys.stderr.flush()
+            return 2
         runtime.write_summary(status="passed")
         sys.stderr.write("H1_WORKER_COMPLETE\n")
         sys.stderr.flush()

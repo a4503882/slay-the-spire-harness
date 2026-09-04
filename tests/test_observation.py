@@ -178,3 +178,18 @@ def test_observation_contains_no_raw_available_commands() -> None:
     assert observation["decision_kind"] == "combat"
     assert observation["ready_for_action"] is True
 
+
+def test_current_map_node_remains_visible_outside_the_map_screen() -> None:
+    raw = raw_combat_state()
+    raw["bridge_version"] = "1.2.1-sts-harness.3"
+    raw["protocol_version"] = "communicationmod-harness.v2"
+    raw["game_state"]["current_node"] = {"x": 2, "y": 5, "symbol": "M"}
+
+    observation = StateNormalizer("ep_map", "native_map").normalize(raw, 1)
+
+    assert observation["map"]["current_node"] == {
+        "map_node_id": "node_2_5",
+        "x": 2,
+        "y": 5,
+        "symbol": "M",
+    }
