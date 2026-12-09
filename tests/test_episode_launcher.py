@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from sts_harness import episode_launcher
@@ -16,6 +18,19 @@ def test_launcher_hashes_real_python_not_windowsapps_alias() -> None:
     executable = _real_python_executable()
     assert executable.is_file()
     assert len(_sha256(executable)) == 64
+
+
+def test_launchable_python_avoids_store_package_acl() -> None:
+    executable = episode_launcher._launchable_python_executable()
+    assert executable.is_file()
+    assert "WindowsApps" not in str(executable.resolve())
+
+
+def test_launchable_python_prefers_running_interpreter_when_not_store(monkeypatch, tmp_path) -> None:
+    fake = tmp_path / "python.exe"
+    fake.write_bytes(b"x")
+    monkeypatch.setattr(sys, "executable", str(fake))
+    assert episode_launcher._launchable_python_executable().resolve() == fake.resolve()
 
 
 def test_launcher_steam_preflight_ignores_service_and_finds_client(monkeypatch) -> None:

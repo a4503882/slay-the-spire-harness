@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from .action_verify import verify_action_effect
 from .canonical import append_jsonl, atomic_write_json, sha256_document
+from .gameplay_scope import gameplay_capabilities, supported_bridge, supported_run
 from .legal_actions import (
     ActionValidationFailure,
     LegalActionSnapshot,
@@ -515,8 +516,8 @@ class H1Runtime:
             "max_episode_seconds",
         }
         self._exact_params(params, allowed, allowed)
-        if params.get("character_id") != "IRONCLAD" or params.get("ascension") != 0:
-            raise RpcFailure(-32602, "H1-A supports only IRONCLAD ascension 0")
+        if not supported_run(params):
+            raise RpcFailure(-32602, "supported characters are IRONCLAD, THE_SILENT, DEFECT, WATCHER; ascension must be an integer in [0, 20]")
         seed = params.get("seed")
         if not isinstance(seed, str) or re.fullmatch(r"[A-Za-z0-9]+", seed) is None:
             raise RpcFailure(-32602, "seed must match ^[A-Za-z0-9]+$")
@@ -528,8 +529,10 @@ class H1Runtime:
             "scripted_random_legal",
             "scripted_greedy",
             "scripted_replay",
+            "llm",
+            "human_supervised",
         }:
-            raise RpcFailure(-32602, "unsupported scripted policy mode")
+            raise RpcFailure(-32602, "unsupported policy mode")
         max_decisions = params.get("max_episode_decisions")
         max_seconds = params.get("max_episode_seconds")
         if not isinstance(max_decisions, int) or isinstance(max_decisions, bool) or not 1 <= max_decisions <= 10_000:
@@ -545,6 +548,8 @@ class H1Runtime:
             menu = self._wait_for_snapshot()
             if menu.observation.get("decision_kind") != "main_menu":
                 raise RpcFailure(-32013, "RESET_REQUIRES_MAIN_MENU")
+            if not supported_bridge(params, menu.observation.get("bridge") or {}):
+                raise RpcFailure(-32014, "EXPANDED_SCOPE_REQUIRES_BRIDGE_1.2.1-sts-harness.4")
             legal = self._legal_snapshot
             if legal is None or not legal.document.get("templates"):
                 raise RpcFailure(-32014, "START_RUN_NOT_AVAILABLE")
@@ -554,7 +559,8 @@ class H1Runtime:
             self._episode_started_monotonic = time.monotonic()
             self._metrics.configure(seed=seed.upper(), policy_mode=str(params["policy_mode"]))
             try:
-                current = self._command_and_wait(f"start ironclad 0 {seed.upper()}", menu)
+                current = self._command_and_wait(
+                    f"start {params['character_id'].lower()} {params['ascension']} {seed.upper()}", menu)
             except Exception as exc:
                 detail = f"{type(exc).__name__}: {exc}"
                 self._fail_episode(
@@ -569,7 +575,10 @@ class H1Runtime:
                     deepcopy(self._episode_failure),
                 ) from exc
             run = current.observation.get("run")
-            if not isinstance(run, dict) or run.get("character_id") != "IRONCLAD" or run.get("ascension") != 0:
+            if (not supported_run(run) or run.get("character_id") != params["character_id"]
+                    or run.get("ascension") != params["ascension"]):
+                self._fail_episode(code="START_RUN_UNVERIFIED", detail="native character or ascension does not match request",
+                                   last_snapshot=current, last_legal_snapshot=self._legal_snapshot)
                 raise RpcFailure(-32015, "START_RUN_UNVERIFIED")
             return self._record_transition(
                 previous=None,
@@ -909,6 +918,7 @@ class H1Runtime:
                 "max_frame_bytes": 4 * 1024 * 1024,
                 "max_actions_per_step": 12,
                 "raw_command_submission": False,
+                "gameplay": gameplay_capabilities(),
                 "methods": sorted(self.READ_METHODS | self.MUTATING_METHODS),
             }
         if method == "bridge.status":

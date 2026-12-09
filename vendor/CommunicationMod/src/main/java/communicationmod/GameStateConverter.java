@@ -3,6 +3,9 @@ package communicationmod;
 import basemod.ReflectionHacks;
 import com.google.gson.Gson;
 import com.megacrit.cardcrawl.actions.GameActionManager;
+import com.megacrit.cardcrawl.actions.utility.ScryAction;
+import com.megacrit.cardcrawl.actions.unique.RetainCardsAction;
+import com.megacrit.cardcrawl.actions.unique.CodexAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.AbstractCreature;
@@ -36,10 +39,11 @@ import communicationmod.patches.UpdateBodyTextPatch;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 
 public class GameStateConverter {
 
-    private static final String HARNESS_BRIDGE_VERSION = "1.2.1-sts-harness.3";
+    private static final String HARNESS_BRIDGE_VERSION = "1.2.1-sts-harness.4";
     private static final String HARNESS_PROTOCOL_VERSION = "communicationmod-harness.v2";
 
     /**
@@ -186,6 +190,7 @@ public class GameStateConverter {
      * @return The input text, with the formatting characters removed
      */
     private static String removeTextFormatting(String text) {
+        if (text == null) return "";
         text = text.replaceAll("~|@(\\S+)~|@", "$1");
         return text.replaceAll("#.|NL", "");
     }
@@ -261,6 +266,11 @@ public class GameStateConverter {
         HashMap<String, Object> state = new HashMap<>();
         state.put("bowl_available", ChoiceScreenUtils.isBowlAvailable());
         state.put("skip_available", ChoiceScreenUtils.isCardRewardSkipAvailable());
+        // The active native action identifies this visible choice's origin.
+        // Owning the relic alone cannot distinguish it from potion choices.
+        if (AbstractDungeon.actionManager.currentAction instanceof CodexAction) {
+            state.put("source", "nilrys_codex");
+        }
         ArrayList<Object> cardRewardJson = new ArrayList<>();
         for(AbstractCard card : AbstractDungeon.cardRewardScreen.rewardGroup) {
             cardRewardJson.add(convertCardToJson(card));
@@ -405,13 +415,21 @@ public class GameStateConverter {
         for(AbstractCard card : gridCards) {
             gridJson.add(convertCardToJson(card));
         }
-        for(AbstractCard card : screen.selectedCards) {
-            gridSelectedJson.add(convertCardToJson(card));
-        }
         int numCards = (int) ReflectionHacks.getPrivate(screen, GridCardSelectScreen.class, "numCards");
         boolean forUpgrade = (boolean) ReflectionHacks.getPrivate(screen, GridCardSelectScreen.class, "forUpgrade");
         boolean forTransform = (boolean) ReflectionHacks.getPrivate(screen, GridCardSelectScreen.class, "forTransform");
         boolean forPurge = (boolean) ReflectionHacks.getPrivate(screen, GridCardSelectScreen.class, "forPurge");
+        // A single-card purge keeps its pending choice in hoveredCard until confirmation.
+        // Ordinary hovering, other selection modes and stale cards must not become a selection.
+        boolean pendingPurge = forPurge && !forUpgrade && !forTransform
+                && !screen.anyNumber && !screen.isJustForConfirming && screen.confirmScreenUp;
+        AbstractCard pendingCard = pendingPurge && numCards == 1 && screen.selectedCards.isEmpty()
+                ? (AbstractCard) ReflectionHacks.getPrivate(screen, GridCardSelectScreen.class, "hoveredCard")
+                : null;
+        for(AbstractCard card : GridSelectionState.selectedCards(
+                screen.selectedCards, gridCards, pendingCard, numCards, pendingPurge)) {
+            gridSelectedJson.add(convertCardToJson(card));
+        }
         state.put("cards", gridJson);
         state.put("selected_cards", gridSelectedJson);
         state.put("num_cards", numCards);
@@ -419,6 +437,8 @@ public class GameStateConverter {
         state.put("for_upgrade", forUpgrade);
         state.put("for_transform", forTransform);
         state.put("for_purge", forPurge);
+        state.put("for_scry", AbstractDungeon.actionManager.currentAction instanceof ScryAction);
+        state.put("selection_text", removeTextFormatting((String) ReflectionHacks.getPrivate(screen, GridCardSelectScreen.class, "tipMsg")));
         state.put("confirm_up", screen.confirmScreenUp || screen.isJustForConfirming);
         return state;
     }
@@ -449,6 +469,7 @@ public class GameStateConverter {
         state.put("selected", selectedJson);
         state.put("max_cards", AbstractDungeon.handCardSelectScreen.numCardsToSelect);
         state.put("can_pick_zero", AbstractDungeon.handCardSelectScreen.canPickZero);
+        state.put("for_retain", AbstractDungeon.actionManager.currentAction instanceof RetainCardsAction);
         return state;
     }
 
@@ -562,6 +583,22 @@ public class GameStateConverter {
         state.put("turn", GameActionManager.turn);
         state.put("cards_discarded_this_turn", GameActionManager.totalDiscardedThisTurn);
         state.put("times_damaged", AbstractDungeon.player.damagedThisCombat);
+        state.put("turn_end_pending", AbstractDungeon.player.isEndingTurn || AbstractDungeon.actionManager.turnHasEnded);
+        // Public action history, not draw order or future card information.
+        LinkedHashMap<String, HashMap<String, Object>> plays = new LinkedHashMap<>();
+        for (AbstractCard card : AbstractDungeon.actionManager.cardsPlayedThisTurn) {
+            String uuid = card.uuid.toString();
+            HashMap<String, Object> row = plays.get(uuid);
+            if (row == null) {
+                row = new HashMap<>();
+                row.put("uuid", uuid);
+                row.put("id", card.cardID);
+                row.put("count", 0);
+                plays.put(uuid, row);
+            }
+            row.put("count", (Integer) row.get("count") + 1);
+        }
+        state.put("card_play_counts", new ArrayList<>(plays.values()));
         return state;
     }
 
@@ -611,6 +648,7 @@ public class GameStateConverter {
      * "x" (int): The node's x coordinate
      * "y" (int): The node's y coordinate
      * "symbol" (string, optional): The map symbol for the node (?, $, T, M, E, R)
+     * "has_emerald_key" (boolean): The visible burning-elite marker on the node
      * "children" (list, optional): The nodes connected by an edge out of the provided node
      * Note: children are added by convertMapToJson()
      * @param node The node to convert
@@ -619,6 +657,7 @@ public class GameStateConverter {
     private static HashMap<String, Object> convertMapRoomNodeToJson(MapRoomNode node) {
         HashMap<String, Object> jsonNode = convertCoordinatesToJson(node.x, node.y);
         jsonNode.put("symbol", node.getRoomSymbol(true));
+        jsonNode.put("has_emerald_key", node.hasEmeraldKey);
         return jsonNode;
     }
 
@@ -754,6 +793,14 @@ public class GameStateConverter {
         jsonPlayer.put("powers", convertCreaturePowersToJson(player));
         jsonPlayer.put("energy", EnergyPanel.totalCount);
         jsonPlayer.put("block", player.currentBlock);
+        jsonPlayer.put("max_orbs", player.maxOrbs);
+        if (player.stance != null) {
+            HashMap<String, Object> stance = new HashMap<>();
+            stance.put("id", player.stance.ID);
+            stance.put("name", player.stance.name);
+            stance.put("description", removeTextFormatting(player.stance.description));
+            jsonPlayer.put("stance", stance);
+        }
         ArrayList<Object> orbs = new ArrayList<>();
         for(AbstractOrb orb : player.orbs) {
             orbs.add(convertOrbToJson(orb));

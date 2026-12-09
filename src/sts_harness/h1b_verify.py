@@ -184,6 +184,8 @@ def _verify_episode(run_dir: Path, expected_mode: str) -> dict[str, Any]:
         if expected_mode == "full"
         else "live-replay.json"
         if expected_mode == "replay"
+        else "model-driver.json"
+        if expected_mode in {"model", "model_full"}
         else "baseline-driver.json"
     )
     driver = _object(run_dir / driver_name)
@@ -303,7 +305,7 @@ def _verify_episode(run_dir: Path, expected_mode: str) -> dict[str, Any]:
         "worker_not_aborted": worker.get("abort_requested") is False,
         "driver_passed": (
             driver.get("status") == "passed"
-            if expected_mode in {"full", "baseline"}
+            if expected_mode in {"full", "baseline", "model", "model_full"}
             else driver.get("status") == "REPLAY_PARITY" and driver.get("valid") is True
         ),
         "offline_replay_valid": replay.get("status") == "REPLAY_VALID"
@@ -377,6 +379,40 @@ def _verify_episode(run_dir: Path, expected_mode: str) -> dict[str, Any]:
                 "live_replay_no_divergence": driver.get("first_divergence") is None,
             }
         )
+    elif expected_mode == "model_full":
+        final = transitions[-1]
+        observation = _dict(final.get("observation"))
+        run = _dict(observation.get("run"))
+        screen = _dict(_dict(observation.get("screen")).get("terminal"))
+        native_outcome = final.get("outcome")
+        common_checks["model_full_native_terminal"] = (
+            run.get("terminal") is True and run.get("outcome") == native_outcome
+            and final.get("truncated") is False
+            and ((observation.get("decision_kind") == "game_over" and native_outcome == "DEFEAT_COMBAT"
+                  and run.get("current_hp") == 0 and screen.get("victory") is False)
+                 or (observation.get("decision_kind") == "victory" and screen.get("victory") is True
+                     and type(run.get("current_hp")) is int and run["current_hp"] > 0
+                     and (run.get("act"), native_outcome) in {(3, "VICTORY_ACT3"), (4, "VICTORY_ACT4")}))
+        )
+        common_checks["model_full_driver_terminal"] = (
+            driver.get("stop_after") == "run" and driver.get("terminal_reached") is True
+            and driver.get("episode_status") == "terminal" and driver.get("truncated") is False
+            and driver.get("outcome") == native_outcome
+            and driver.get("combats_completed") == combat_completion_count
+        )
+        common_checks["model_process_stopped"] = driver.get("model_process_stopped") is True
+        common_checks["model_policy_mode"] = metrics.get("policy_mode") == driver.get("policy_mode") and driver.get("policy_mode") in {"llm", "human_supervised"}
+    elif expected_mode == "model":
+        # H2-B deliberately stops after a combat, not at the run's terminal.
+        # The common raw-state/action/lifecycle checks above still apply.
+        common_checks.pop("terminal_native_state")
+        common_checks["model_one_combat_completed"] = (
+            driver.get("one_combat_completed") is True and combat_completion_count == 1
+            and any(event.get("type") == "combat_completed"
+                    for event in transitions[-1].get("events", []))
+        )
+        common_checks["model_process_stopped"] = driver.get("model_process_stopped") is True
+        common_checks["llm_policy_mode"] = metrics.get("policy_mode") == "llm"
     else:
         common_checks.update(
             {

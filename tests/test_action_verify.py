@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import pytest
+
 from sts_harness.action_verify import verify_action_effect
 from sts_harness.legal_actions import build_legal_actions
 from sts_harness.observation import StateNormalizer
 from sts_harness.transition import make_snapshot
 
 from test_legal_actions import combat_raw
-from h1b_fixtures import raw_state, selection_card
+from h1b_fixtures import card, potion, raw_state, relic, selection_card
 
 
 def _snapshot(normalizer: StateNormalizer, raw: dict, state_seq: int):
@@ -23,6 +25,55 @@ def _snapshot(normalizer: StateNormalizer, raw: dict, state_seq: int):
         ),
         legal,
     )
+
+
+def neow_selection_states(mode="transform"):
+    labels = ["Transform a card", "Obtain a relic"]
+    before = raw_state("EVENT", room_type="NeowRoom", room_phase="EVENT",
+                       choices=labels, screen_state={"event_id": "Neow Event", "event_name": "Neow",
+                       "options": [{"text": label, "label": label, "disabled": False, "choice_index": i}
+                                   for i, label in enumerate(labels)]})
+    after = deepcopy(before)
+    after["game_state"].update(screen_type="GRID", screen_name="GRID", choice_list=["Strike_R"],
+        screen_state={"cards": [deepcopy(before["game_state"]["deck"][0])], "selected_cards": [],
+                      "num_cards": 1, "any_number": False, "confirm_up": False,
+                      "for_transform": mode == "transform", "for_upgrade": mode == "upgrade",
+                      "for_purge": mode == "remove"})
+    return before, after
+
+
+@pytest.mark.parametrize("mode", ["transform", "remove", "upgrade"])
+def test_neow_reward_can_open_required_selection_before_deck_changes(mode):
+    raw_before, raw_after = neow_selection_states(mode)
+    normalizer = StateNormalizer("ep_neow", "native_neow")
+    before, legal = _snapshot(normalizer, raw_before, 1)
+    after, _ = _snapshot(normalizer, raw_after, 2)
+    verified, proof = verify_action_effect(next(iter(legal.native_actions.values())), before, after)
+    assert verified
+    assert proof["neow_reward_effect_visible"] is False
+    assert proof["neow_reward_selection_opened"] is True
+    assert proof["neow_selection_mode"] == mode
+
+
+@pytest.mark.parametrize("change", ["same_state", "another_room", "another_run", "empty", "generic", "no_actions"])
+def test_neow_does_not_accept_unrelated_or_unusable_selection(change):
+    raw_before, raw_after = neow_selection_states()
+    if change == "same_state":
+        raw_after = deepcopy(raw_before)
+    elif change == "another_room":
+        raw_after["game_state"]["room_type"] = "ShopRoom"
+    elif change == "empty":
+        raw_after["game_state"]["screen_state"]["cards"] = []
+    elif change == "generic":
+        raw_after["game_state"]["screen_state"]["for_transform"] = False
+    normalizer = StateNormalizer("ep_neow", "native_neow")
+    before, legal = _snapshot(normalizer, raw_before, 1)
+    after, _ = _snapshot(normalizer, raw_after, 2)
+    if change == "another_run":
+        after.observation["run_id"] = "different_run"
+    elif change == "no_actions":
+        after.legal_actions["actions"] = []
+    assert verify_action_effect(next(iter(legal.native_actions.values())), before, after)[0] is False
 
 
 def test_play_card_requires_the_selected_instance_to_leave_hand() -> None:
@@ -259,3 +310,87 @@ def test_boss_map_action_requires_an_exact_boss_room_transition() -> None:
 
     wrong_verified, _ = verify_action_effect(wrong_action, wrong_before, wrong_after)
     assert wrong_verified is False
+
+
+def _shop_purchase_states(*, item_kind="card", ceramic_fish=True, post_gold=179):
+    shop_card = card("Consecrate", "shop-consecrate", price=50)
+    shop_relic = relic("Bag of Marbles", price=50)
+    shop_potion = potion("Fire Potion", price=50)
+    inventory = {"cards": [], "relics": [], "potions": []}
+    inventory[{"card": "cards", "relic": "relics", "potion": "potions"}[item_kind]] = [
+        {"card": shop_card, "relic": shop_relic, "potion": shop_potion}[item_kind]
+    ]
+    before_raw = raw_state("SHOP_SCREEN", screen_state=inventory, choices=["purchase"],
+                           commands=["choose", "leave", "state"], room_type="ShopRoom")
+    before_raw["game_state"]["gold"] = 220
+    if ceramic_fish:
+        before_raw["game_state"]["relics"].append(relic("CeramicFish"))
+    after_raw = deepcopy(before_raw)
+    after_raw["game_state"]["gold"] = post_gold
+    after_raw["game_state"]["screen_state"] = {"cards": [], "relics": [], "potions": []}
+    after_raw["game_state"]["choice_list"] = []
+    if item_kind == "card":
+        after_raw["game_state"]["deck"].append(card("Consecrate", "purchased-consecrate"))
+    elif item_kind == "relic":
+        after_raw["game_state"]["relics"].append(relic("Bag of Marbles"))
+    else:
+        after_raw["game_state"]["potions"][0] = potion("Fire Potion")
+    return before_raw, after_raw
+
+
+def _verify_shop_purchase(before_raw, after_raw):
+    normalizer = StateNormalizer("ep_shop_purchase", "native_shop_purchase")
+    before, legal = _snapshot(normalizer, before_raw, 1)
+    after, _ = _snapshot(normalizer, after_raw, 2)
+    action = next(value for value in legal.native_actions.values() if value.action_type == "buy_item")
+    return verify_action_effect(action, before, after)
+
+
+@pytest.mark.parametrize("ceramic_fish,post_gold,expected", [
+    (True, 179, True),
+    (True, 170, False),
+    (True, 178, False),
+    (True, 180, False),
+    (False, 170, True),
+    (False, 179, False),
+])
+def test_card_purchase_requires_exact_price_and_owned_ceramic_fish_bonus(ceramic_fish, post_gold, expected):
+    before_raw, after_raw = _shop_purchase_states(ceramic_fish=ceramic_fish, post_gold=post_gold)
+    verified, proof = _verify_shop_purchase(before_raw, after_raw)
+    assert verified is expected
+    assert proof["gold_coherent"] is expected
+    if ceramic_fish:
+        assert proof["purchase_gold_bonus"] == 9
+        assert proof["purchase_gold_bonus_relic"] == "CeramicFish"
+    else:
+        assert "purchase_gold_bonus" not in proof
+
+
+@pytest.mark.parametrize("item_kind", ["relic", "potion"])
+@pytest.mark.parametrize("post_gold,expected", [(170, True), (179, False)])
+def test_ceramic_fish_does_not_refund_relic_or_potion_purchases(item_kind, post_gold, expected):
+    before_raw, after_raw = _shop_purchase_states(item_kind=item_kind, post_gold=post_gold)
+    verified, proof = _verify_shop_purchase(before_raw, after_raw)
+    assert verified is expected
+    assert "purchase_gold_bonus" not in proof
+
+
+@pytest.mark.parametrize("change,post_gold", [
+    (change, gold)
+    for change in ("not_acquired", "wrong_card", "two_cards", "fish_removed")
+    for gold in (170, 179)
+] + [("fish_added", 179)])
+def test_ceramic_fish_bonus_rejects_unrelated_or_multiple_acquisitions(change, post_gold):
+    before_raw, after_raw = _shop_purchase_states(post_gold=post_gold)
+    if change == "not_acquired":
+        after_raw["game_state"]["deck"].pop()
+    elif change == "wrong_card":
+        after_raw["game_state"]["deck"][-1] = card("Halt", "purchased-halt")
+    elif change == "two_cards":
+        after_raw["game_state"]["deck"].append(card("Consecrate", "extra-consecrate"))
+    elif change == "fish_added":
+        before_raw["game_state"]["relics"].pop()
+    else:
+        after_raw["game_state"]["relics"].pop()
+    verified, _ = _verify_shop_purchase(before_raw, after_raw)
+    assert verified is False

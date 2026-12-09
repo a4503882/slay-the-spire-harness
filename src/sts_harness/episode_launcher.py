@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .gameplay_scope import supported_run
+
 import argparse
 import csv
 import os
@@ -53,6 +55,30 @@ def _real_python_executable() -> Path:
     if not path.is_file():
         raise LauncherFailure(f"real Python executable is unavailable: {path}")
     return path
+
+
+def _launchable_python_executable() -> Path:
+    """Python interpreter that a child CreateProcess can actually launch.
+
+    The Microsoft Store build's real executable under ``Program Files\\WindowsApps``
+    is ACL-blocked for child launches (ERROR_ACCESS_DENIED, 0x5), while its App
+    Execution Alias reparse point does launch. When the running interpreter is the
+    Store build, prefer the same-version python.org install under
+    ``%LOCALAPPDATA%\\Programs\\Python``; otherwise fall back to ``sys.executable``
+    (the alias, which the accepted H1-B bridge worker launches used successfully).
+    """
+    resolved = Path(sys.executable).resolve()
+    if "WindowsApps" not in str(resolved):
+        return Path(sys.executable)
+    per_user = (
+        Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs" / "Python"
+        / f"Python{sys.version_info.major}{sys.version_info.minor}"
+        / "python.exe"
+    )
+    if per_user.is_file():
+        return per_user
+    return Path(sys.executable)
 
 
 def _verify_file(path: Path, expected: str) -> None:
@@ -331,14 +357,37 @@ def launch_episode(
     baseline_suite_id: str | None = None,
     baseline_case_id: str | None = None,
     baseline_config_hash: str | None = None,
+    model: str | None = None,
+    max_model_calls: int = 32,
+    interactive_control=None,
+    character_id: str = "IRONCLAD",
+    ascension: int = 0,
 ) -> dict[str, Any]:
     if os.name != "nt":
         raise LauncherFailure("the accepted H1 launcher target is Windows")
     project_root = project_root.resolve()
-    if mode not in {"full", "replay", "baseline"}:
+    if mode not in {"full", "replay", "baseline", "model", "model_full"}:
         raise LauncherFailure(f"unsupported episode mode: {mode}")
+    if interactive_control is not None and mode != "model_full":
+        raise LauncherFailure("interactive control requires model_full mode")
+    if mode in {"model", "model_full"}:
+        from .model_backend import DEFAULT_MODEL
+        max_allowed_calls = 1024 if mode == "model_full" else 128
+        if model != DEFAULT_MODEL or type(max_model_calls) is not int or not 1 <= max_model_calls <= max_allowed_calls:
+            raise LauncherFailure(f"model mode requires exact model and a call budget in [1, {max_allowed_calls}]")
+        if type(max_decisions) is not int or not 1 <= max_decisions <= 10000 or type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 14400:
+            raise LauncherFailure("model limits require 1-10000 actions and 1-14400 seconds")
+    elif model is not None:
+        raise LauncherFailure("model is valid only in model mode")
     if mode == "replay" and source_run is None:
         raise LauncherFailure("replay mode requires source_run")
+    if mode == "replay":
+        source_config = __import__("json").loads((source_run / "config.json").read_text(encoding="utf-8-sig"))
+        character_id, ascension = source_config["character_id"], source_config["ascension"]
+    if not supported_run({"character_id": character_id, "ascension": ascension}):
+        raise LauncherFailure("unsupported character or ascension; use a vanilla character and A0-A20")
+    if mode in {"full", "baseline"} and (character_id != "IRONCLAD" or ascension != 0):
+        raise LauncherFailure("historical scripted acceptance suites remain Ironclad/A0")
     baseline_descriptor: dict[str, Any] | None = None
     if mode == "baseline":
         if not all(
@@ -406,6 +455,10 @@ def launch_episode(
         policy_slug = str(baseline_policy_id).removeprefix("scripted_").replace("_", "-")
         run_id = f"h1c-{policy_slug}-{stamp}-{uuid.uuid4().hex[:8]}"
         run_group = "h1c-runs"
+    elif mode in {"model", "model_full"}:
+        milestone = "h2c" if mode == "model_full" else "h2b"
+        run_id = f"{milestone}-{stamp}-{uuid.uuid4().hex[:8]}"
+        run_group = f"{milestone}-runs"
     else:
         run_id = f"h1b-{mode}-{stamp}-{uuid.uuid4().hex[:8]}"
         run_group = "h1b-runs"
@@ -413,6 +466,8 @@ def launch_episode(
     native_session_id = f"native_{uuid.uuid4().hex}"
     run_root = project_root / "artifacts" / run_group / run_id
     run_root.mkdir(parents=True, exist_ok=False)
+    if interactive_control:
+        interactive_control.emit("run", path=str(run_root), run_id=run_id)
 
     guard_roots = _guard_roots()
     before_guard = snapshot_roots(guard_roots)
@@ -425,6 +480,9 @@ def launch_episode(
         if mode == "full"
         else "scripted_replay"
         if mode == "replay"
+        else "human_supervised" if interactive_control is not None
+        else "llm"
+        if mode in {"model", "model_full"}
         else baseline_policy_id
     )
     config = {
@@ -438,10 +496,12 @@ def launch_episode(
         "native_session_id": native_session_id,
         "mode": mode,
         "seed": seed.upper(),
-        "character_id": "IRONCLAD",
-        "ascension": 0,
+        "character_id": character_id,
+        "ascension": ascension,
         "fairness_profile": "player_visible.v1",
         "policy_mode": policy_mode,
+        "model": model,
+        "max_model_calls": max_model_calls if mode in {"model", "model_full"} else None,
         "max_episode_decisions": max_decisions,
         "max_episode_seconds": timeout_seconds,
         "environment_fingerprint_id": environment["environment_fingerprint_id"],
@@ -468,6 +528,8 @@ def launch_episode(
         if mode == "full"
         else "live-replay.json"
         if mode == "replay"
+        else "model-driver.json"
+        if mode in {"model", "model_full"}
         else "baseline-driver.json"
     )
     process: subprocess.Popen[Any] | None = None
@@ -554,6 +616,15 @@ def launch_episode(
                     output=driver_output,
                     timeout_seconds=remaining,
                 )
+            elif mode in {"model", "model_full"}:
+                from .model_driver import run_model_episode
+                driver = run_model_episode(
+                    descriptor=descriptor_path, output=driver_output, seed=seed.upper(),
+                    max_decisions=max_decisions, timeout_seconds=remaining,
+                    model=str(model), max_calls=max_model_calls,
+                    stop_after="run" if mode == "model_full" else "combat", control=interactive_control,
+                    character_id=character_id, ascension=ascension,
+                )
             else:
                 driver = run_scripted_baseline_episode(
                     descriptor=descriptor_path,
@@ -627,7 +698,7 @@ def launch_episode(
         driver is not None
         and (
             driver.get("status") == "passed"
-            if mode in {"full", "baseline"}
+            if mode in {"full", "baseline", "model", "model_full"}
             else driver.get("status") == "REPLAY_PARITY"
         )
     )

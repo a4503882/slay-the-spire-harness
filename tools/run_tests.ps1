@@ -33,6 +33,11 @@ try {
         throw "PowerShell parse checks failed:`n$($parseFailures -join "`n")"
     }
     Write-Output 'POWERSHELL_PARSE=PASS'
+    $node = Get-Command node -ErrorAction Stop
+    & $node.Source --check (Join-Path $projectRoot 'src\sts_harness\desktop_web\app.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Desktop JavaScript syntax check failed' }
+    & $node.Source --test (Join-Path $projectRoot 'tests\test_desktop_ui.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Desktop UI model tests failed' }
     if (-not $SkipBridge) {
         & (Join-Path $PSScriptRoot 'build_bridge.ps1')
     }

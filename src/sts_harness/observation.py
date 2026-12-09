@@ -8,11 +8,12 @@ from typing import Any
 from .canonical import sha256_document
 
 
-BRIDGE_VERSION = "1.2.1-sts-harness.3"
+BRIDGE_VERSION = "1.2.1-sts-harness.4"
 BRIDGE_PROTOCOL_VERSION = "communicationmod-harness.v2"
 SUPPORTED_BRIDGE_PROTOCOLS = {
     ("1.2.1-sts-harness.1", "communicationmod-harness.v1"),
     ("1.2.1-sts-harness.2", "communicationmod-harness.v2"),
+    ("1.2.1-sts-harness.3", "communicationmod-harness.v2"),
     (BRIDGE_VERSION, BRIDGE_PROTOCOL_VERSION),
 }
 OBSERVATION_SCHEMA_VERSION = "sts-observation.v1"
@@ -215,6 +216,9 @@ class StateNormalizer:
         }
         if isinstance(row.get("symbol"), str):
             result["symbol"] = row["symbol"]
+        has_emerald_key = _boolean(row.get("has_emerald_key"))
+        if has_emerald_key is not None:
+            result["has_emerald_key"] = has_emerald_key
         for edge_name in ("parents", "children"):
             if isinstance(row.get(edge_name), list):
                 edges = [self._node(edge) for edge in _rows(row[edge_name])]
@@ -286,6 +290,7 @@ class StateNormalizer:
                 "max_hp": _integer(row.get("max_hp")),
                 "block": _integer(row.get("block")),
                 "energy": _integer(row.get("energy")),
+                "max_orbs": _integer(row.get("max_orbs")),
             }
         )
         result["powers"] = [self._power(power) for power in _rows(row.get("powers"))]
@@ -300,6 +305,11 @@ class StateNormalizer:
             )
             for orb in _rows(row.get("orbs"))
         ]
+        if isinstance(row.get("stance"), dict):
+            stance = row["stance"]
+            result["stance"] = _clean_none({"stance_id": _string(stance.get("id")),
+                                           "name": _string(stance.get("name")),
+                                           "description": _string(stance.get("description"))})
         return result
 
     @staticmethod
@@ -402,6 +412,8 @@ class StateNormalizer:
                 "skip_available": _boolean(screen_state.get("skip_available")),
                 "bowl_available": _boolean(screen_state.get("bowl_available")),
             }
+            if screen_state.get("source") == "nilrys_codex":
+                result["card_reward"]["source"] = "nilrys_codex"
         elif decision_kind == "combat_reward":
             rewards: list[dict[str, Any]] = []
             for index, raw_reward in enumerate(_rows(screen_state.get("rewards"))):
@@ -492,7 +504,9 @@ class StateNormalizer:
                 any_number = _boolean(screen_state.get("any_number")) is True
                 minimum = 0 if any_number else maximum
                 mode = (
-                    "upgrade"
+                    "scry"
+                    if screen_state.get("for_scry") is True
+                    else "upgrade"
                     if screen_state.get("for_upgrade") is True
                     else "transform"
                     if screen_state.get("for_transform") is True
@@ -507,7 +521,7 @@ class StateNormalizer:
                 maximum = _integer(screen_state.get("max_cards"))
                 minimum = 0 if screen_state.get("can_pick_zero") is True else maximum
                 any_number = screen_state.get("can_pick_zero") is True
-                mode = "hand_select"
+                mode = "retain" if screen_state.get("for_retain") is True else "hand_select"
                 confirm_up = False
             result["selection"] = {
                 "selection_template_id": f"{decision_id}_selection",
@@ -519,6 +533,8 @@ class StateNormalizer:
                 "cards": cards,
                 "selected_cards": selected,
             }
+            if isinstance(screen_state.get("selection_text"), str):
+                result["selection"]["text"] = screen_state["selection_text"]
         elif decision_kind in {"game_over", "victory"}:
             result["terminal"] = {
                 "victory": _boolean(screen_state.get("victory")),
@@ -630,6 +646,7 @@ class StateNormalizer:
                         combat.get("cards_discarded_this_turn")
                     ),
                     "times_damaged": _integer(combat.get("times_damaged")),
+                    "turn_end_pending": _boolean(combat.get("turn_end_pending")),
                     "player": self._player(combat.get("player")),
                     "hand": hand,
                     "draw_pile": self._draw_pile(combat.get("draw_pile")),
@@ -651,6 +668,14 @@ class StateNormalizer:
                     ],
                 }
             )
+
+            if isinstance(combat.get("card_play_counts"), list):
+                observation["combat"]["card_play_counts"] = sorted([
+                    {"card_instance_id": self.identities.card_id(row.get("uuid")),
+                     "card_id": _string(row.get("id")), "count": row["count"]}
+                    for row in _rows(combat["card_play_counts"])
+                    if _integer(row.get("count")) is not None and row["count"] > 0
+                ], key=lambda row: (row["card_id"] or "", row["count"], row["card_instance_id"]))
 
         observation["observation_hash"] = sha256_document(observation)
         return observation

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import pytest
+
 from sts_harness.observation import StateNormalizer
 
 
@@ -193,3 +195,44 @@ def test_current_map_node_remains_visible_outside_the_map_screen() -> None:
         "y": 5,
         "symbol": "M",
     }
+
+
+@pytest.mark.parametrize("marker", [True, False])
+def test_burning_elite_marker_survives_every_public_map_node_location(marker) -> None:
+    raw = raw_combat_state()
+    node = {"x": 1, "y": 6, "symbol": "E", "has_emerald_key": marker,
+            "unrevealed_encounter": "must-not-leak"}
+    raw["game_state"].update(
+        screen_type="MAP", screen_name="MAP", is_screen_up=True,
+        current_node=deepcopy(node),
+        screen_state={"current_node": deepcopy(node), "next_nodes": [deepcopy(node)],
+                      "first_node_chosen": True, "boss_available": False},
+        map=[{**node, "parents": [deepcopy(node)], "children": [deepcopy(node)]}],
+    )
+    observation = StateNormalizer("ep_map", "native_map").normalize(raw, 1)
+    expected = {"map_node_id": "node_1_6", "x": 1, "y": 6, "symbol": "E",
+                "has_emerald_key": marker}
+    assert observation["map"]["current_node"] == expected
+    assert observation["screen"]["map_choice"]["current_node"] == expected
+    assert observation["screen"]["map_choice"]["next_nodes"] == [expected]
+    assert observation["map"]["nodes"] == [
+        {**expected, "parents": [expected], "children": [expected]}
+    ]
+    assert "must-not-leak" not in repr(observation)
+
+
+@pytest.mark.parametrize("marker", [None, 0, 1, "false", "true"])
+def test_unreported_or_invalid_burning_elite_marker_is_not_invented(marker) -> None:
+    raw = raw_combat_state()
+    raw["game_state"]["map"][0]["has_emerald_key"] = marker
+    observation = StateNormalizer("ep_map", "native_map").normalize(raw, 1)
+    assert "has_emerald_key" not in observation["map"]["nodes"][0]
+
+
+def test_burning_elite_marker_changes_the_public_observation_hash() -> None:
+    raw = raw_combat_state()
+    raw["game_state"]["map"][0].update(symbol="E", has_emerald_key=False)
+    before = StateNormalizer("ep_map", "native_map").normalize(raw, 1)
+    raw["game_state"]["map"][0]["has_emerald_key"] = True
+    after = StateNormalizer("ep_map", "native_map").normalize(raw, 1)
+    assert before["observation_hash"] != after["observation_hash"]

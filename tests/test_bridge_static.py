@@ -29,7 +29,7 @@ def test_bridge_streams_use_explicit_utf8_and_eof_terminates() -> None:
 
 def test_bridge_build_is_pinned_and_has_no_fixed_post_package_copy() -> None:
     pom = (BRIDGE / "pom.xml").read_text(encoding="utf-8")
-    assert "1.2.1-sts-harness.3" in pom
+    assert "1.2.1-sts-harness.4" in pom
     assert "maven-shade-plugin" in pom
     assert "<version>3.6.2</version>" in pom
     assert "<createDependencyReducedPom>false</createDependencyReducedPom>" in pom
@@ -85,3 +85,34 @@ def test_isolated_harness_disables_stock_steam_integration() -> None:
     assert "SteamAPI.loadLibraries();" in patch
     assert "SpireReturn.Return(null)" in patch
     assert "SpireReturn.Continue()" in patch
+
+
+def test_bridge_unblocks_state_on_instant_relic_obtain_and_screen_hide() -> None:
+    patch = (
+        BRIDGE
+        / "src/main/java/communicationmod/patches/AbstractRelicUpdatePatch.java"
+    ).read_text(encoding="utf-8")
+    assert 'method = "instantObtain"' in patch
+    assert 'method = "reorganizeObtain"' in patch
+    assert 'method = "relicSkipLogic"' in patch
+    assert 'method = "hide"' in patch
+    assert "GameStateListener.resumeStateUpdate();" in patch
+    listener = (BRIDGE / "src/main/java/communicationmod/GameStateListener.java").read_text(
+        encoding="utf-8"
+    )
+    assert "MAX_BLOCKED_FRAMES" in listener
+
+
+def test_grid_pending_purge_is_exported_only_in_its_confirmation_mode() -> None:
+    converter = (BRIDGE / "src/main/java/communicationmod/GameStateConverter.java").read_text(
+        encoding="utf-8"
+    )
+    grid = converter.split("private static HashMap<String, Object> getGridState()", 1)[1]
+    grid = grid.split("private static HashMap<String, Object> getHandSelectState()", 1)[0]
+    assert "forPurge && !forUpgrade && !forTransform" in grid
+    assert "!screen.anyNumber && !screen.isJustForConfirming && screen.confirmScreenUp" in grid
+    assert "pendingPurge && numCards == 1 && screen.selectedCards.isEmpty()" in grid
+    assert 'GridCardSelectScreen.class, "hoveredCard"' in grid
+    assert "GridSelectionState.selectedCards(" in grid
+    assert "gridSelectedJson.add(convertCardToJson(card))" in grid
+    assert 'state.put("selected_cards", gridSelectedJson)' in grid

@@ -5,6 +5,7 @@ from collections import Counter
 from typing import Any
 
 from .canonical import sha256_document
+from .gameplay_scope import CHARACTER_IDS, MAX_ASCENSION, MIN_ASCENSION, MULTICHARACTER_BRIDGE
 
 
 LEGAL_ACTIONS_SCHEMA_VERSION = "sts-legal-actions.v1"
@@ -24,6 +25,14 @@ def _list(value: Any) -> list[Any]:
 
 def _rows(value: Any) -> list[dict[str, Any]]:
     return [row for row in _list(value) if isinstance(row, dict)]
+
+
+def _can_obtain_potion(observation: dict[str, Any]) -> bool:
+    run = _dict(observation.get("run"))
+    return (
+        not any(relic.get("relic_id") == "Sozu" for relic in _rows(run.get("relics")))
+        and any(potion.get("potion_id") == "Potion Slot" for potion in _rows(run.get("potions")))
+    )
 
 
 def _commands(raw: dict[str, Any]) -> set[str]:
@@ -383,10 +392,7 @@ def build_legal_actions(raw: dict[str, Any], observation: dict[str, Any]) -> Leg
                     },
                 )
                 native_index += 1
-            has_empty_potion_slot = any(
-                potion.get("potion_id") == "Potion Slot"
-                for potion in _rows(_dict(observation.get("run")).get("potions"))
-            )
+            can_obtain_potion = _can_obtain_potion(observation)
             for item_kind, rows in (
                 ("card", _rows(shop.get("cards"))),
                 ("relic", _rows(shop.get("relics"))),
@@ -399,7 +405,10 @@ def build_legal_actions(raw: dict[str, Any], observation: dict[str, Any]) -> Leg
                         continue
                     command_index = native_index
                     native_index += 1
-                    if item_kind == "potion" and not has_empty_potion_slot:
+                    # The bridge still enumerates affordable potions under Sozu
+                    # and with full slots. Preserve its ordinals, but never
+                    # publish a purchase the native game will silently refuse.
+                    if item_kind == "potion" and not can_obtain_potion:
                         continue
                     item_id = item.get("shop_item_id")
                     if not isinstance(item_id, str):
@@ -501,16 +510,13 @@ def build_legal_actions(raw: dict[str, Any], observation: dict[str, Any]) -> Leg
                 )
         elif decision_kind == "combat_reward":
             rewards = _rows(_dict(screen.get("combat_reward")).get("rewards"))
-            has_empty_potion_slot = any(
-                potion.get("potion_id") == "Potion Slot"
-                for potion in _rows(_dict(observation.get("run")).get("potions"))
-            )
+            can_obtain_potion = _can_obtain_potion(observation)
             for index, reward in enumerate(rewards):
                 choice_id = reward.get("choice_id")
                 if not isinstance(choice_id, str):
                     continue
                 reward_type = str(reward.get("reward_type", "UNKNOWN"))
-                if reward_type == "POTION" and not has_empty_potion_slot:
+                if reward_type == "POTION" and not can_obtain_potion:
                     continue
                 add(
                     "choose_option",
@@ -658,9 +664,9 @@ def build_legal_actions(raw: dict[str, Any], observation: dict[str, Any]) -> Leg
         templates.append(
             {
                 "type": "start_run",
-                "allowed_character_ids": ["IRONCLAD"],
-                "minimum_ascension": 0,
-                "maximum_ascension": 0,
+                "allowed_character_ids": list(CHARACTER_IDS) if observation.get("bridge", {}).get("version") == MULTICHARACTER_BRIDGE else ["IRONCLAD"],
+                "minimum_ascension": MIN_ASCENSION,
+                "maximum_ascension": MAX_ASCENSION if observation.get("bridge", {}).get("version") == MULTICHARACTER_BRIDGE else 0,
                 "seed_pattern": "^[A-Za-z0-9]+$",
             }
         )

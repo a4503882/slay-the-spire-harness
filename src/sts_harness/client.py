@@ -9,7 +9,9 @@ from .framing import read_frame, write_frame
 
 
 class H1ClientFailure(RuntimeError):
-    pass
+    def __init__(self, message: str, *, error: Any = None) -> None:
+        super().__init__(message)
+        self.error = error
 
 
 class H1Client:
@@ -76,7 +78,7 @@ class H1Client:
             raise H1ClientFailure(f"invalid JSON-RPC version for {method}")
         if "error" in response:
             error = response.get("error")
-            raise H1ClientFailure(f"{method} failed: {error}")
+            raise H1ClientFailure(f"{method} failed: {error}", error=error)
         if response.get("id") != self._request_id or "result" not in response:
             raise H1ClientFailure(f"invalid JSON-RPC response for {method}")
         return response["result"]

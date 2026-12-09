@@ -1,0 +1,6 @@
+interface:
+  display_name: "游玩杀戮尖塔"
+  short_description: "通过原生 Harness 接管杀戮尖塔，由当前模型规划并执行连续动作"
+  default_prompt: "使用 $play-slay-the-spire 接管当前杀戮尖塔游戏，完成一个章节后交还控制。"
+policy:
+  allow_implicit_invocation: true

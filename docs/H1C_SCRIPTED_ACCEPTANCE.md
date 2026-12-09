@@ -1,6 +1,194 @@
 # H1-C scripted-baseline acceptance report
 
-## Result
+## Result (current evidence — post-fix re-verification, 2026-09-05)
+
+After the H1 review correctness fixes on branch `codex/h1c-scripted-baseline`
+(HEAD `58d404fb68cb15a4dedf4aad432ab92d2d235323`, "Harden harness correctness
+after H1 review"), the same H1-C scripted suite was re-run to completion and
+passed. This section is the acceptance evidence for the current source state;
+the sections below titled with the 01:48 suite are historical evidence from
+before those fixes and must not be presented as current-HEAD proof.
+
+- suite ID: `h1c-scripted-smoke-v1` (config unchanged, canonical hash
+  `sha256:3abcbefd0f0a60556538914d49a19e8b5a808a9bdefc6f6d8e9816ed71221e54`)
+- suite directory: `artifacts/h1c-scripted-corpus/h1c-scripted-smoke-v1-20260905-174457`
+- native seed matrix: `AMIYA20260904`, character `IRONCLAD` / ascension `0`,
+  fairness profile `player_visible.v1`, both policies version `1.0.0`
+- suite status: `passed`; cases run/configured `2/2`; native terminal `2/2`;
+  failed / truncated / not-run: `0 / 0 / 0`
+- same environment for every case: `true`; same native-seed matrix: `true`
+- no combined score, no H1-B acceptance runs included, tactical solver
+  `not_implemented` with no performance claim
+- source version verified during this run: HEAD `58d404f…`, working tree clean
+  except this documentation; all `46` harness-sealed `src`/`tools` files
+  matched the `environment.json` `harness.files` SHA-256 records exactly
+  (0 mismatched, 0 missing, 0 unrecorded new files)
+- bridge: `1.2.1-sts-harness.3`, 358,426 bytes,
+  SHA-256 `7E01DF32B9F6EB6F0E73964412F5AD77040B1174DF49EF3317966963540AF951`;
+  environment record, build report, and artifact on disk all agree
+- environment fingerprint:
+  `sha256:23d6a3e05e717b836b35961c2fdd46a952bbdc487c2b2ae115bd7c7f27a8454e`
+  (Python 3.10.11, Java 1.8.0_144, Steam build 10180494, mods
+  `basemod,CommunicationMod`, protocol `communicationmod-harness.v2`)
+- independent verification: `valid=true`, `failures=[]`, `case_errors=[]`
+
+The accepted suite report is
+`artifacts/h1c-scripted-corpus/h1c-scripted-smoke-v1-20260905-174457/suite-report.json`,
+SHA-256 `819AFFDBE5D576B147C903BE432CFAA60EF4B2E57CFAFFBFFD1026D0A0621EE1`.
+
+The independent verification artifact is
+`artifacts/h1c-scripted-corpus/h1c-scripted-smoke-v1-20260905-174457/h1c-independent-verification.json`,
+SHA-256 `19B792BFBCB81C9A0E3AAF57CF351B3F14E763C76DA3AF9ED14A12228EE88B05`.
+
+This remains automated protocol, policy, native-state, isolation, metric, and
+audit evidence on a single native seed. It is an infrastructure/contract smoke
+baseline, not a statistical strength claim. **Master accepted the H1-C scripted
+subset on 2026-09-05 after the current terminal outcomes, verifier result,
+policy aggregates, and isolation reports were reviewed in the handoff.** This
+records Master's acceptance decision; it does not claim a new native run or
+automated UI acceptance.
+
+### Native results (current evidence)
+
+Both policies ran the same native seed in separate, serial, isolated processes
+and both reached an authentic native defeat:
+
+| Metric | `scripted_random_legal` | `scripted_greedy` |
+| --- | ---: | ---: |
+| Native outcome | `DEFEAT_COMBAT` | `DEFEAT_COMBAT` |
+| Final act / floor | 1 / 8 | 2 / 30 |
+| Final HP / max HP | 0 / 89 | 0 / 92 |
+| Native score | 48 | 278 |
+| Stable decisions | 145 | 487 |
+| Policy decisions | 144 | 486 |
+| Accepted / attempted actions | 144 / 144 | 486 / 486 |
+| Rejected / skipped / unverified | 0 / 0 / 0 | 0 / 0 / 0 |
+| Combats completed / entered | 6 / 6 | 15 / 15 |
+| Combat turns | 31 | 71 |
+| Rooms completed / entered | 8 / 9 | 31 / 32 |
+| Offline replay | `REPLAY_VALID` | `REPLAY_VALID` |
+| Episode wall time | 157.4 s | 500.9 s |
+
+The random case is `h1c-random-legal-20260905-174515-3900f168`; its
+transition chain ends at
+`sha256:46530e557349d9ff50632fe3b19cb0a8b1c732f84b0ddfa99cfe5f950a228be5` and
+its policy-decision chain ends at
+`sha256:8f639f03b32b86ce3ec65fe72b7109018043486fc5c7c94cd342e8dd2d381946`.
+
+The greedy case is `h1c-greedy-20260905-174812-c4b30e38`; its transition chain
+ends at
+`sha256:a85a4c41cf8d1da2e4bbcf0d63300bf8500af51017ab87866ef31062c39039f7` and
+its policy-decision chain ends at
+`sha256:995d99ff1e94f27df2dafc6529ec4584b9a9078d68b67b6664b55b3f90956c94`.
+
+The random case has the same terminal outcome type as the historical 01:48
+run, but its final floor changed from 3 to 8 and its policy decision count
+changed from 59 to 144. The greedy case matches the historical final floor
+(30), policy decision count (486), and terminal outcome. This comparison alone
+does not establish the cause of the random-policy difference or determinism
+across source versions.
+
+### Independent verification (current evidence)
+
+`tools/verify_h1c_scripted.ps1` returned `valid=true` with:
+
+- suite checks: `15/15` true
+- random episode H1 checks: `31/31` true
+- greedy episode H1 checks: `31/31` true
+- random policy-audit checks: `6/6` true (all 144 decisions replayed exactly)
+- greedy policy-audit checks: `6/6` true (all 486 decisions replayed exactly)
+- failures: `0`; case errors: `0`
+
+The verifier independently rebuilt raw-state normalization, legal actions,
+semantic action proofs, transition and chain hashes, offline replay, policy
+aggregates, guard identity, descriptor ACL, process cleanup, and the
+player-visible boundary for both episodes.
+
+### Isolation and guards (current evidence)
+
+Both episodes used byte-identical `environment.json` files, each with SHA-256
+`EAFB5CF9977EE0A20370C4C9F7F857E5AE600C87552BA2A5F43029160D2AB691`. For both
+episodes the five-root normal-data guard was unchanged with before/after
+documents byte-identical, each with SHA-256
+`480A0477C06A0CC4E39FD5AD8BED3599B037F5A96E35887A68A34829FFB24FE3`, and
+canonical guard digest
+`sha256:ff0185b44640194da3df53f84ada7688f6fe9b5fc772c8025b7cabb89c15fc05` —
+identical to the pre-fix acceptance, i.e. normal game data was not touched in
+any of these runs.
+
+Both episodes report `owned_java_stopped=true`, `owned_worker_stopped=true`,
+`sidecar_descriptor_removed=true`, `residual_related_processes=[]`, and
+`timed_out=false`.
+
+Episode-report SHA-256 values:
+
+- random `episode-report.json`:
+  `E6FD928E9FA3E7985BE46EDEDC4094A5947E8FB8F3BF15BE38B388CD8B90F5D9`
+- greedy `episode-report.json`:
+  `76D96D08623D615373C540B7A1FDF32ECE07069E9ED5963D0877548C79A4B3FC`
+
+### Automated project checks (current evidence)
+
+Before the accepted suite, `tools/run_tests.ps1` passed under PowerShell 7
+(pwsh) on an unmodified tree at HEAD `58d404f…`: the full pytest suite,
+`compileall` for `src`/`tools`/`tests`, PowerShell AST parse checks for every
+tool script, and a clean Maven build of the bridge
+(`BRIDGE_BUILD=PASS`, `1.2.1-sts-harness.3`, SHA-256
+`7E01DF32B9F6EB6F0E73964412F5AD77040B1174DF49EF3317966963540AF951` — byte
+identical to the bridge recorded by the earlier 05:02 run's environment, so
+the build was reused with `-SkipBuild` for the accepted suite).
+
+### Failure diagnosis between the pre-fix and current suites
+
+Two suites ran to failure between the historical acceptance and the current
+one. Neither produced a source-code change; both were environment- or
+operator-level events, and their artifacts are retained:
+
+1. **`h1c-scripted-smoke-v1-20260905-050220` — greedy case interrupted by an
+   external game shutdown.** Facts: the random case passed with a natural
+   terminal (`DEFEAT_COMBAT`, floor 8); the greedy episode then ran to
+   decision 253 (act 2, floor 18, combat) where the worker lost its
+   connection (`ConnectionResetError [WinError 10054]`); the game's stdout log
+   shows an ordinary `CardCrawlGame` shutdown sequence ending in
+   `Clean shutdown successful` at 21:09:58 UTC — not a crash; the episode
+   report shows `timed_out=false`, `java_exit_code=0`, unchanged normal-data
+   guard, owned processes stopped, no residual processes, valid offline replay,
+   and `sidecar_descriptor_removed=false`. Interpretation (bounded): the game
+   window was closed by something outside the harness at the time the previous
+   operator task was interrupted; the log proves a clean shutdown but cannot
+   attribute who closed it, so the root cause is recorded as an external
+   interruption, not as a harness/bridge defect. The unchanged guard and empty
+   residual list are direct evidence; the attribution to the task interruption
+   is an inference from timing and the shutdown mode. The missing descriptor
+   cleanup is a consequence of the abnormal episode path, not a cause.
+
+2. **`h1c-scripted-smoke-v1-20260905-172133` — preflight failure caused by a
+   polluted execution PATH.** Facts: the greedy case failed before any game
+   process started with `whoami.exe /user /fo csv /nh` exiting 1. The suite
+   had been launched from a Git Bash session, whose inherited PATH puts
+   Git for Windows' MSYS coreutils `whoami.exe` ahead of `C:\Windows\System32`;
+   that build rejects the Windows-style arguments. The game never started; the
+   normal-data guard was unchanged and cleanup completed. Interpretation: a
+   launch-environment problem of the operator shell, not a project defect. The
+   accepted suite above was run after resetting `PATH` to the machine+user
+   registry values.
+
+Rule reaffirmed by both events: connection loss or a launch error observed
+during an interrupted or environmentally polluted session is treated as
+unproven until reproduced or evidenced; no verifier, guard, or cleanup
+behavior was weakened to reach the current green result, and no source file
+changed between the failing and passing runs.
+
+## Result (historical pre-fix acceptance — 01:48 suite)
+
+> Superseded as current proof by the section above. Kept verbatim as the
+> first complete isolated native suite result, produced before the H1 review
+> correctness fixes (bridge `1.2.1-sts-harness.2`, environment fingerprint
+> `sha256:6957e19685ababde0a2d62759dd3e839cc58de1cd832d90aa01fabbf5027554b`).
+> The configuration, policy-contract, and boundary sections below remain the
+> normative descriptions for both suites and are unchanged; the evidence
+> sections below (native results, verification, environment, artifact
+> integrity, automated checks) record the 01:48 pre-fix suite only.
 
 The H1-C scripted subset passed its first complete isolated native suite on
 2026-09-05.

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark"><title>Spire Command · 尖塔指挥室</title>
+  <link rel="icon" href="/spire.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="rail" aria-label="工作区导航">
+    <div class="brand-mark" title="Spire Command"><svg viewBox="0 0 32 40" aria-hidden="true"><path d="m16 2 7 13-4 2 9 17H4l9-17-4-2 7-13ZM16 13v20M8 37h16"/></svg></div>
+    <div class="rail-rule"></div>
+    <button class="rail-button selected" id="navChat" title="对话指挥" aria-label="对话指挥"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 3V5Z"/><path d="M8 9h8M8 13h5"/></svg><span>对话</span></button>
+    <button class="rail-button" id="navAudit" title="运行记录" aria-label="打开运行记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h4"/></svg><span>记录</span></button>
+    <div class="rail-spacer"></div>
+    <button class="rail-button" id="navSettings" title="新局设置" aria-label="打开新局设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg><span>设置</span></button>
+    <span class="rail-foot">STS / 01</span>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="wordmark"><span class="eyebrow">SPIRE COMMAND</span><h1>尖塔指挥室</h1></div>
+      <div class="topbar-meta"><span class="mode-tag">人机协作</span><span class="status-pill" id="stateBadge"><i></i><span id="stateLabel">连接中</span></span></div>
+      <button class="button secondary new-run-button" id="newRun"><span aria-hidden="true">＋</span> 新局</button>
+    </header>
+
+    <div class="connection-banner" id="connectionBanner" role="alert" hidden></div>
+
+    <main class="main-grid">
+      <section class="conversation" aria-label="模型对话与操作记录">
+        <div class="conversation-heading">
+          <div class="model-icon" aria-hidden="true">D<span>✦</span></div>
+          <div><h2>DeepSeek <span>V4 Flash</span></h2><p>OpenCode Go <span class="dot-separator">·</span> 你的冒险搭档</p></div>
+          <div class="session-clock"><span>本局时长</span><strong id="elapsed">—</strong></div>
+        </div>
+
+        <div class="transcript-scroll" id="scrollArea">
+          <div class="empty-state" id="emptyState">
+            <img src="/spire.svg" alt="金色线条描绘的尖塔" class="spire-art">
+            <span class="eyebrow">EVERY CLIMB TELLS A STORY</span>
+            <h2>向尖塔进发。</h2>
+            <p>聊聊策略，看它出牌。<br>冒险的节奏，始终由你掌握。</p>
+            <button class="button primary" id="heroStart">开启新冒险 <span aria-hidden="true">↗</span></button>
+            <small>新局会先暂停，等你准备好。</small>
+          </div>
+          <div id="historyNotice" class="history-notice" hidden>这里只显示最近的对话，完整记录保留在本局文件夹中。</div>
+          <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+        </div>
+        <button id="newMessages" class="new-messages" hidden>有新消息 ↓</button>
+
+        <div class="composer-zone">
+          <div class="thinking-line" id="thinkingLine"><span id="thinkingMark" class="thinking-mark"></span><span id="phaseText">正在连接指挥室…</span><span id="requestTime"></span></div>
+          <div class="suggestions" id="suggestions">
+            <button type="button" data-suggestion="分析一下当前局势，这一步有哪些选择？">分析局势</button>
+            <button type="button" data-suggestion="这回合应该优先防御还是进攻？为什么？">攻守取舍</button>
+            <button type="button" data-suggestion="说说这副牌接下来应该往什么方向构筑。">聊聊构筑</button>
+          </div>
+          <form class="composer" id="chatForm">
+            <label for="messageInput" class="sr-only">给模型发送消息</label>
+            <textarea id="messageInput" rows="2" maxlength="8192" placeholder="聊聊当前局势，或告诉它你的策略…" spellcheck="false"></textarea>
+            <div class="composer-bottom"><span><kbd>Ctrl</kbd> <kbd>Enter</kbd> 发送 <i>·</i> 发送后暂停自动操作</span><button class="send-button" id="sendMessage" type="submit" disabled>发送 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button></div>
+          </form>
+          <div class="control-dock"><div class="control-note"><i id="controlDot"></i><span id="controlNote">游戏尚未开始</span></div><button class="button danger-quiet" id="stopRun" disabled>结束本局</button><button class="button primary play-button" id="togglePlay" disabled><span id="playIcon" aria-hidden="true">▷</span><span id="playLabel">继续冒险</span></button></div>
+        </div>
+      </section>
+
+      <aside class="intel" aria-label="实时游戏状态">
+        <div class="intel-top"><span class="eyebrow">THE ADVENTURE</span><span class="live-caption" id="roomKind">等待新局</span></div>
+        <section class="character-card" aria-label="角色状态">
+          <div class="character-top"><div><span class="character-class">IRONCLAD</span><h2>铁甲战士</h2></div><div class="ironclad-seal" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="m15 8 25 27-5 5L8 15V8h7ZM33 8 8 35l5 5L40 15V8h-7ZM6 33l9 9m18 0 9-9"/></svg></div></div>
+          <div class="character-location"><span>幕 <strong id="actValue">—</strong></span><span>层 <strong id="floorValue">—</strong></span><span>回合 <strong id="turnValue">—</strong></span></div>
+          <div class="health-label"><span>生命</span><strong><span id="hpValue">—</span> <small>/ <span id="maxHpValue">—</span></small></strong></div>
+          <div class="health-track" role="progressbar" aria-label="生命值" id="hpBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="hpFill"></div></div>
+          <div class="resources"><div><span class="resource-icon gold">◈</span><strong id="goldValue">—</strong><small>金币</small></div><div><span class="resource-icon energy">ϟ</span><strong id="energyValue">—</strong><small>能量</small></div><div><span class="resource-icon block">◇</span><strong id="blockValue">—</strong><small>格挡</small></div></div>
+        </section>
+
+        <div class="intel-tabs" role="tablist" aria-label="状态详情"><button id="tabBattle" role="tab" aria-selected="true" aria-controls="battlePanel" data-tab="battle">当前局势</button><button id="tabDeck" role="tab" aria-selected="false" aria-controls="deckPanel" data-tab="deck">牌组 <span id="deckCount">—</span></button><button id="tabRelics" role="tab" aria-selected="false" aria-controls="relicsPanel" data-tab="relics">遗物 <span id="relicCount">—</span></button></div>
+        <div class="intel-body">
+          <section id="battlePanel" role="tabpanel" aria-labelledby="tabBattle"><div class="panel-heading"><h3>敌方意图</h3><span id="enemyCount"></span></div><div id="enemies" class="enemies"><p class="quiet-empty">这里将显示敌人的下一步。</p></div><div class="panel-heading hand-heading"><h3>当前手牌</h3><span id="handCount"></span></div><div id="hand" class="hand-grid"><p class="quiet-empty">进入战斗后，手牌会出现在这里。</p></div></section>
+          <section id="deckPanel" role="tabpanel" aria-labelledby="tabDeck" hidden><div class="panel-heading"><h3>当前构筑</h3><span>完整牌组</span></div><div id="deck" class="deck-list"></div></section>
+          <section id="relicsPanel" role="tabpanel" aria-labelledby="tabRelics" hidden><div class="panel-heading"><h3>冒险中的收获</h3></div><div id="relics" class="relic-list"></div></section>
+        </div>
+
+        <section class="usage-card" aria-label="模型用量"><div class="usage-heading"><span>本局模型用量</span><span id="usageCalls">— 次调用</span></div><div class="usage-total"><strong id="totalTokens">—</strong><span>tokens</span><span class="usage-emblem" aria-hidden="true">✧</span></div><details><summary>查看明细 <span>⌄</span></summary><dl class="usage-details"><div><dt>输入</dt><dd id="inputTokens">—</dd></div><div><dt>输出</dt><dd id="outputTokens">—</dd></div><div><dt>缓存读取</dt><dd id="cacheTokens">—</dd></div><div><dt>推理</dt><dd id="reasonTokens">—</dd></div><div><dt>已执行动作</dt><dd id="nativeActions">—</dd></div></dl></details></section>
+      </aside>
+    </main>
+    <footer class="app-footer"><span><i id="connectionDot"></i><span id="connectionLabel">正在连接本地工作区</span></span><span>由你指挥，由模型落子。</span></footer>
+  </div>
+</div>
+
+<dialog id="newRunDialog" class="modal"><form id="newRunForm"><div class="modal-heading"><div><span class="eyebrow">A NEW BEGINNING</span><h2>开始新的攀登</h2></div><button type="button" class="icon-button" data-close="newRunDialog" aria-label="关闭新局设置">×</button></div><p class="modal-intro">四个原版角色 · 进阶 0–20 · DeepSeek V4 Flash<br>游戏将在首个决策点暂停，等你准备好。</p><div class="budget-grid character-grid"><label for="characterInput">角色<select id="characterInput"><option value="IRONCLAD">铁甲战士</option><option value="THE_SILENT">静默猎手</option><option value="DEFECT">故障机器人</option><option value="WATCHER">观者</option></select></label><label for="ascensionInput">进阶<input id="ascensionInput" type="number" min="0" max="20" step="1" value="0" required></label></div><label class="field-label" for="seedInput">世界种子</label><input id="seedInput" name="seed" value="AMIYA20260904" maxlength="64" pattern="[A-Za-z0-9]+" required autocomplete="off"><div class="budget-label"><span class="field-label">本局预算</span><span>达到上限时停止</span></div><div class="budget-grid"><label for="callsInput">模型调用<input id="callsInput" type="number" min="1" max="1024" value="256" required></label><label for="actionsInput">游戏动作<input id="actionsInput" type="number" min="1" max="10000" value="2000" required></label><label for="timeInput">总时限 / 分钟<input id="timeInput" type="number" min="1" max="240" value="120" required></label></div><p class="form-hint">预算包含讨论和暂停时间。启动前请先退出 Steam 客户端。</p><p id="newRunError" class="form-error" role="alert"></p><div class="modal-actions"><button class="button secondary" type="button" data-close="newRunDialog">再想一下</button><button id="confirmStart" class="button primary" type="submit">开始新局 <span>↗</span></button></div></form></dialog>
+
+<dialog id="auditDialog" class="modal audit-modal"><div class="modal-heading"><div><span class="eyebrow">EXPEDITION LOG</span><h2>本局记录</h2></div><button type="button" class="icon-button" data-close="auditDialog" aria-label="关闭运行记录">×</button></div><div class="record-path"><span>记录文件夹</span><code id="runPath">尚未开始新局</code><button id="copyPath" class="button secondary" disabled>复制路径</button></div><div id="auditList" class="audit-list"></div><p class="form-hint">这里只显示实际发生的操作与结果。完整审计保留在本机文件夹中。</p></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

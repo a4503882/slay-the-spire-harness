@@ -11,6 +11,7 @@ import com.megacrit.cardcrawl.rooms.VictoryRoom;
 import com.megacrit.cardcrawl.vfx.AbstractGameEffect;
 import com.megacrit.cardcrawl.vfx.FastCardObtainEffect;
 import com.megacrit.cardcrawl.vfx.cardManip.ShowCardAndObtainEffect;
+import com.megacrit.cardcrawl.vfx.cardManip.ShowCardAndAddToDrawPileEffect;
 
 public class GameStateListener {
     private static AbstractDungeon.CurrentScreen previousScreen = null;
@@ -21,6 +22,8 @@ public class GameStateListener {
     private static boolean externalChange = false;
     private static boolean myTurn = false;
     private static boolean blocked = false;
+    private static int blockedFrames = 0;
+    private static final int MAX_BLOCKED_FRAMES = 300;
     private static boolean waitingForCommand = false;
     private static boolean hasPresentedOutOfGameState = false;
     private static boolean waitOneUpdate = false;
@@ -55,6 +58,7 @@ public class GameStateListener {
      */
     public static void blockStateUpdate() {
         blocked = true;
+        blockedFrames = 0;
     }
 
     /**
@@ -62,6 +66,7 @@ public class GameStateListener {
      */
     public static void resumeStateUpdate() {
         blocked = false;
+        blockedFrames = 0;
     }
 
     /**
@@ -125,6 +130,24 @@ public class GameStateListener {
         return false;
     }
 
+    private static boolean hasPendingDrawPileObtainEffect() {
+        return hasDrawPileObtainEffect(AbstractDungeon.effectList)
+                || hasDrawPileObtainEffect(AbstractDungeon.effectsQueue)
+                || hasDrawPileObtainEffect(AbstractDungeon.topLevelEffects)
+                || hasDrawPileObtainEffect(AbstractDungeon.topLevelEffectsQueue);
+    }
+
+    private static boolean hasDrawPileObtainEffect(Iterable<AbstractGameEffect> effects) {
+        if (effects != null) {
+            for (AbstractGameEffect effect : effects) {
+                if (effect instanceof ShowCardAndAddToDrawPileEffect) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * Resets all state detection variables for the start of a new run.
      */
@@ -137,6 +160,7 @@ public class GameStateListener {
         externalChange = false;
         myTurn = false;
         blocked = false;
+        blockedFrames = 0;
         waitingForCommand = false;
         waitOneUpdate = false;
     }
@@ -148,7 +172,15 @@ public class GameStateListener {
      */
     private static boolean hasDungeonStateChanged() {
         if (blocked) {
-            return false;
+            blockedFrames++;
+            if (blockedFrames > MAX_BLOCKED_FRAMES) {
+                blocked = false;
+                blockedFrames = 0;
+            } else {
+                return false;
+            }
+        } else {
+            blockedFrames = 0;
         }
         hasPresentedOutOfGameState = false;
         AbstractDungeon.CurrentScreen newScreen = AbstractDungeon.screen;
@@ -164,6 +196,11 @@ public class GameStateListener {
         // a fast controller leave the room and cancel the pending reward. Other
         // cosmetic effects are deliberately ignored because some are long-lived.
         if (!inCombat && hasPendingCardObtainEffect()) {
+            return false;
+        }
+        // Codex adds its selected card through an animation after closing
+        // the choice. Do not publish a closed-screen state before it settles.
+        if (inCombat && !newScreenUp && hasPendingDrawPileObtainEffect()) {
             return false;
         }
         // DEBUG is the game's temporary placeholder before a living monster's

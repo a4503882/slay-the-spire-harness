@@ -8,6 +8,15 @@ and arbitrary CommunicationMod commands are not part of the normal control loop.
 
 The normative design is in [`SPEC.md`](SPEC.md).
 
+## 中文使用指南
+
+- [原生 Bridge 接管与日常使用](skills/play-slay-the-spire/SKILL.md)：直接 MCP、CLI 接入、连续游玩、暂停和交还。
+- [连续计划与状态回执](skills/play-slay-the-spire/references/operator-protocol.md)：请求格式、状态视图、工作流和异常处理。
+- [Steam 启动与安装说明](docs/STEAM_LIVE.md)、[MCP 客户端配置](docs/MCP_ADAPTER.md)及[支持的角色与难度](docs/GAMEPLAY_SCOPE.md)。
+
+仓库附带完整的 `play-slay-the-spire` 技能目录；可复制到客户端的技能目录使用。
+指南中的项目目录和 Python 路径沿用当前 Windows 安装，换机器时请替换为实际路径。
+
 ## Current status
 
 | Milestone | Status | Accepted evidence |
@@ -15,22 +24,82 @@ The normative design is in [`SPEC.md`](SPEC.md).
 | M-1 bridge compatibility | Passed | [`docs/M1_ACCEPTANCE.md`](docs/M1_ACCEPTANCE.md) |
 | H1-A public API and one combat | Passed | [`docs/H1A_ACCEPTANCE.md`](docs/H1A_ACCEPTANCE.md) |
 | H1-B complete vanilla environment and live replay | Passed | [`docs/H1B_ACCEPTANCE.md`](docs/H1B_ACCEPTANCE.md) |
-| H1-C scripted random/greedy baselines | Passed | [`docs/H1C_SCRIPTED_ACCEPTANCE.md`](docs/H1C_SCRIPTED_ACCEPTANCE.md) |
+| H1-C scripted random/greedy baselines | Passed; Master accepted 2026-09-05 | [`docs/H1C_SCRIPTED_ACCEPTANCE.md`](docs/H1C_SCRIPTED_ACCEPTANCE.md) |
 | H1-C tactical solver | Not implemented | No result or performance claim |
-| H2 model adapters and operator UI | Not started | Out of current scope |
+| H2-A/B controller and OpenCode Go adapter | Live single-combat run completed by Master; independent verification passed | [`docs/H2_OPENCODE.md`](docs/H2_OPENCODE.md) |
+| H2-C full-run driver and WebView2 conversation GUI | Implemented; automated checks passed; manual GUI/full-run acceptance pending | [`docs/DESKTOP_REDESIGN.md`](docs/DESKTOP_REDESIGN.md) |
+| H2 other backends and expanded benchmarks | Not implemented | Later milestones |
 
-Current Harness version: `0.3.1`. Current specification version:
-`0.3.1-draft`.
+Current Harness version: `0.5.0`. Current specification version:
+`0.5.0-draft`.
+
+Gameplay now covers all four vanilla characters at Ascension 0-20, with bridge
+`1.2.1-sts-harness.4`. See [gameplay scope and manual acceptance](docs/GAMEPLAY_SCOPE.md).
+The expanded scope has automated coverage; real-game acceptance for the new
+characters and difficulties remains pending. Historical Ironclad/A0 evidence
+retains its original scope and source version.
+
+## MCP takeover with continuous plans
+
+For terminal-driven takeover, use the persistent blocking client in
+[`docs/OPERATOR_PLANS.md`](docs/OPERATOR_PLANS.md). One explicit combat or shopping
+plan runs locally through the existing MCP/H1 checks and returns its verified
+prefix and a state delta. Local waiting and selection confirmations do not
+require separate model calls. The worker defaults to an 80-plan request budget;
+live acceptance and real Act-level token measurements remain with Master.
+
+```powershell
+python tools/mcp_live_client.py start --max-plans 80
+python tools/mcp_live_client.py request <session-directory> --file request.json
+```
+
+## Conversation GUI
+
+### Daily Steam entry
+
+The Steam auto-GUI integration is installed for app `646570`. Use Steam's normal
+**Play** entry: the game's launcher now starts the pinned modded game and opens
+the command window attached to that same process. Steam stays open. Start or
+continue a supported vanilla run in the game; the GUI observes until **模型接管** is
+clicked. **交还手动** or closing the GUI leaves the game running. The window
+shows **Steam · 正常存档**. See [`docs/STEAM_LIVE.md`](docs/STEAM_LIVE.md) for
+installed paths and manual Steam-launch acceptance, which is still pending.
+
+### Manual window / isolated run entry
+
+Start the redesigned WebView2 conversation window from this project directory:
+
+```powershell
+.\tools\start_gui.ps1
+```
+
+Choose **新局（暂停）**, discuss the current state with the model, then press
+**继续** to enable automatic decisions. **暂停** gates future native actions;
+an in-flight native action completes verification, while an in-flight model
+reply is discarded before execution. **发送并暂停** queues conversation without
+game actions. **结束本局** closes the owned run; it is different from pause.
+The main transcript displays model explanations and separately verified action
+results. The side rail shows card-based game state, deck/relic tabs and actual
+provider usage. Seed and budget settings are in the new-run dialog. The UI uses
+local HTML/CSS/JavaScript inside the installed pywebview 6.2.1 runtime, with no CDN
+or frontend install step. See [`docs/DESKTOP_REDESIGN.md`](docs/DESKTOP_REDESIGN.md).
+
+The model remains `opencode-go/deepseek-v4-flash`. GUI runs are labeled
+`human_supervised`; standalone `run` mode is labeled `llm`. A manually opened
+window detects an existing Steam-live game automatically. Without one, its
+new-run action uses the isolated launcher and still requires Steam to be closed
+for that formal guard. The existing verified bridge must be built before GUI use. See
+[`docs/H2C_FULL_RUN.md`](docs/H2C_FULL_RUN.md) for budgets and manual acceptance.
 
 ## Supported target
 
 - Windows, Steam app `646570`
 - accepted Steam build `10180494`
-- vanilla Ironclad, Ascension 0
+- vanilla Ironclad, Silent, Defect and Watcher, Ascension 0-20
 - serial execution: one isolated native process per formal episode
 - ModTheSpire `3.30.3`
 - BaseMod `5.56.0`
-- CommunicationMod fork `1.2.1-sts-harness.3`
+- CommunicationMod fork `1.2.1-sts-harness.4`
 - bridge protocol `communicationmod-harness.v2`
 - bridge upstream base commit
   `5e417eb189530986b9047a3c9426889fb261d146`
@@ -67,8 +136,8 @@ process-tree configuration is correct.
 
 Exact test counts and native-run results belong to the immutable milestone
 acceptance reports linked above, so routine test additions do not make this
-README stale. The current locally built corrective bridge artifact is 358,426
-bytes with SHA-256:
+README stale. The historical accepted .3 corrective bridge artifact was 358,426 bytes with
+SHA-256 (current builds are recorded in `artifacts/build/bridge-build.json`):
 
 ```text
 7E01DF32B9F6EB6F0E73964412F5AD77040B1174DF49EF3317966963540AF951
@@ -122,7 +191,13 @@ directory with:
 ```
 
 Accepted H1-C evidence is documented in
-[`docs/H1C_SCRIPTED_ACCEPTANCE.md`](docs/H1C_SCRIPTED_ACCEPTANCE.md).
+[`docs/H1C_SCRIPTED_ACCEPTANCE.md`](docs/H1C_SCRIPTED_ACCEPTANCE.md). The
+current accepted suite is the post-fix re-verification
+`h1c-scripted-smoke-v1-20260905-174457` (source HEAD `58d404f…`, bridge
+`1.2.1-sts-harness.3`); the earlier `…014815` suite in the same document is
+retained as historical pre-fix evidence. These are single-seed
+infrastructure/contract smoke results, and automated passing is separate from
+Master's manual acceptance.
 
 ### H1-B source plus live replay
 
@@ -288,10 +363,11 @@ SPEC.md                     Normative protocol and milestone specification
 
 ## Current scope boundary
 
-Implemented scope remains vanilla Ironclad A0 on the accepted Windows/Steam
-target. The following are not current results:
+Implemented gameplay scope is all four vanilla characters at A0-A20 on the
+Windows/Steam target. Expanded live acceptance is pending; historical benchmark
+suites remain pinned to Ironclad/A0. The following are not current results:
 
-- Silent, Defect, Watcher, or Ascension 1-20;
+- live acceptance across every character/difficulty combination;
 - Act 4/Heart benchmark completion;
 - parallel native episodes;
 - content-mod benchmarks;

@@ -1,7 +1,9 @@
 package communicationmod.patches;
 
+import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.helpers.Hitbox;
 import com.megacrit.cardcrawl.relics.AbstractRelic;
+import com.megacrit.cardcrawl.screens.select.BossRelicSelectScreen;
 import com.evacipated.cardcrawl.modthespire.lib.*;
 import com.evacipated.cardcrawl.modthespire.patcher.PatchingException;
 import communicationmod.GameStateListener;
@@ -74,6 +76,73 @@ public class AbstractRelicUpdatePatch {
             int[] results = LineFinder.findInOrder(ctMethodToPatch, new ArrayList<Matcher>(), matcher);
             results[0] += 1;
             return results;
+        }
+    }
+
+    @SpirePatch(
+            clz = AbstractRelic.class,
+            method = "instantObtain",
+            paramtypez = {
+                    AbstractPlayer.class,
+                    int.class,
+                    boolean.class
+            }
+    )
+    public static class RelicInstantObtainSlotPatch {
+        @SpirePostfixPatch
+        public static void Postfix(AbstractRelic _instance, AbstractPlayer player, int slot, boolean callOnEquip) {
+            GameStateListener.resumeStateUpdate();
+        }
+    }
+
+    @SpirePatch(
+            clz = AbstractRelic.class,
+            method = "instantObtain",
+            paramtypez = {}
+    )
+    public static class RelicInstantObtainNoArgPatch {
+        @SpirePostfixPatch
+        public static void Postfix(AbstractRelic _instance) {
+            GameStateListener.resumeStateUpdate();
+        }
+    }
+
+    @SpirePatch(
+            clz = AbstractRelic.class,
+            method = "reorganizeObtain",
+            paramtypez = {
+                    AbstractPlayer.class,
+                    int.class,
+                    boolean.class,
+                    int.class
+            }
+    )
+    public static class RelicReorganizeObtainPatch {
+        @SpirePostfixPatch
+        public static void Postfix(AbstractRelic _instance, AbstractPlayer player, int slot, boolean callOnEquip, int toReplace) {
+            GameStateListener.resumeStateUpdate();
+        }
+    }
+
+    @SpirePatch(
+            clz = BossRelicSelectScreen.class,
+            method = "relicSkipLogic"
+    )
+    public static class BossRelicSkipLogicPatch {
+        @SpirePostfixPatch
+        public static void Postfix(BossRelicSelectScreen _instance) {
+            GameStateListener.resumeStateUpdate();
+        }
+    }
+
+    @SpirePatch(
+            clz = BossRelicSelectScreen.class,
+            method = "hide"
+    )
+    public static class BossRelicHidePatch {
+        @SpirePostfixPatch
+        public static void Postfix(BossRelicSelectScreen _instance) {
+            GameStateListener.resumeStateUpdate();
         }
     }
 }

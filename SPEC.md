@@ -2,12 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Specification version | `0.3.1-draft` |
+| Specification version | `0.5.0-draft` |
 | Target game | Slay the Spire 1 for Windows/Steam |
 | Initial gameplay scope | Vanilla Ironclad, Ascension 0 |
+| Current gameplay scope | Four vanilla characters, Ascension 0-20; bridge 1.2.1-sts-harness.4; expanded manual acceptance pending |
 | Initial integration | ModTheSpire + BaseMod + a pinned CommunicationMod-compatible bridge |
 | Primary control mode | Structured internal state and structured actions |
-| Status | M-1, H1-A, H1-B, and H1-C scripted baselines automatically verified; optional tactical solver not started |
+| Status | H1-C accepted; H2-A/B single-combat live run independently verified; H2-C full-run driver implemented with automated checks passed; the dedicated conversation GUI is superseded by the MCP operator adapter (v1: live attach only), live MCP acceptance pending; other backends and the optional solver remain |
 
 ## 1. Normative language
 
@@ -34,8 +35,9 @@ normal agent control loop. A screenshot MAY be attached as player-visible
 context, but it MUST NOT expand action authority or replace structured state.
 
 The first formal deliverable is a complete pre-model environment, called H1.
-Model backends and the operator command center are H2 adapters over the same H1
-contract.
+Model backends and the operator interface are H2 adapters over the same H1
+contract. The operator interface is an MCP adapter at the outer boundary
+(Section 31).
 
 ## 3. Design principles
 
@@ -85,18 +87,40 @@ H1 MUST initially support:
 - player-visible and omniscient-debug observation profiles;
 - structured replay and repeated-seed parity comparison.
 
-### 4.2 Later compatible scope
+### 4.2 Expanded gameplay scope (0.5.0)
+
+H1 reset, H2 model-run configuration, desktop new-run controls and MCP live
+takeover MUST accept `IRONCLAD`, `THE_SILENT`, `DEFECT`, and `WATCHER` with an
+integer ascension in [0, 20]. Booleans, strings, out-of-range levels and modded
+characters MUST be rejected before any native command. Normal live profiles
+retain their native unlocks; the Harness MUST NOT edit unlocks or saves.
+
+Expanded gameplay requires bridge `1.2.1-sts-harness.4`. Older supported bridges
+retain only the historical Ironclad/A0 envelope. The bridge MUST expose visible
+stance, ordered orb slots/capacity, Scry selection context, end-turn retention
+and per-card play counts; hidden draw order remains excluded. A returned-to-hand
+card may verify through an increase of its own native play count in the same
+combat/turn. End-turn retention may verify only at the corresponding native
+retain selection with a pending end turn and legal selection actions.
+
+Combat card-reward choices (including potions and Watcher Choose One effects)
+are combat modals, not room rewards. Continuous plans MUST preserve run, room,
+combat, turn and authority boundaries while allowing those typed selections.
+
+Historical H1-B/H1-C fixtures and acceptance suites MUST remain pinned to their
+recorded Ironclad/A0 scope. Expanded implementation and automated tests MUST NOT
+be reported as live-game acceptance. See `docs/GAMEPLAY_SCOPE.md` for the new
+manual acceptance matrix and installation steps.
+
+### 4.3 Later compatible scope
 
 The architecture MUST leave room for:
 
-- Silent, Defect, and Watcher;
-- Ascension 1 through 20;
 - Act 4 and Heart-specific completion criteria;
 - Daily/custom runs;
 - supported content mods through dynamic catalogs;
 - multiple policy classes and benchmark suites;
 - parallel isolated processes after serial isolation is proven;
-- an MCP adapter at the outer boundary;
 - a deterministic tactical combat solver;
 - remote model APIs.
 
@@ -259,7 +283,7 @@ Episode controller
             +--> AGY adapter
             +--> OpenCode2 adapter
             +--> future API adapter
-            +--> operator command center
+            +--> operator interface (MCP adapter)
 ```
 
 The bridge worker and episode controller MAY run in one Python process in the
@@ -354,6 +378,15 @@ Formal isolated execution. One launcher-owned game process and one sidecar own
 one run. This is the only mode permitted to produce benchmark results.
 
 ### 11.2 `live`
+
+The installed normal-Steam integration is specified in
+[`docs/STEAM_LIVE.md`](docs/STEAM_LIVE.md). It uses the user-owned game process
+and normal save progress, attaches through the MCP operator adapter, and never
+calls reset or close on that game. An explicit operator control grant
+(`take_control`) conveys action authority for the
+observed run; a changed run identity revokes it. Formal isolation guards and
+the Steam-closed preflight apply only to formal isolated launchers, not live
+attachment. This integration is not eligible as an isolated benchmark result.
 
 Human-supervised play against an operator-opened modded game. Passive refresh is
 read-only. A conversational turn may mutate the game only when the operator
@@ -551,6 +584,8 @@ The `map` object MUST distinguish:
 - the current node;
 - directly reachable legal nodes;
 - known node symbol/type;
+- the visible burning-elite marker (`has_emerald_key`, boolean when reported;
+  omission means the bridge did not report it, not a negative marker);
 - parent/child edges;
 - boss identity only when the game visibly reveals it.
 
@@ -686,8 +721,10 @@ Parameters:
 - `ascension`;
 - optional seed in the native accepted textual representation.
 
-Available only from an accepted main-menu state. Initial H1 accepts only
-`IRONCLAD` and ascension `0` unless a later capability explicitly widens it.
+Available only from an accepted main-menu state. The current bridge advertises
+all four vanilla character IDs and ascension 0-20 under Section 4.2; legacy
+bridges retain Ironclad/A0. Reset MUST verify the exact requested native
+character and difficulty after start, and freeze on a contradictory readback.
 
 #### `play_card`
 
@@ -1326,6 +1363,32 @@ errors include the phase and last verified state.
 
 ## 29. H2 model adapter
 
+The first implementation subset is H2-A/B in
+[`docs/H2_OPENCODE.md`](docs/H2_OPENCODE.md), targeting OpenCode 1.x and
+`opencode-go/deepseek-v4-flash`. It does not claim the entire H2 milestone.
+In this subset, `sts-model-response.v1.actions` is an array of 1-12 current
+public legal `action_id` strings; the controller resolves these to typed H1
+submissions. Non-combat responses select exactly one action. H1 native action
+authority and its public submission schema remain unchanged. The optional
+`run_memory` replacement uses the five bounded fields in Section 29.3.
+The controller retains a room session and top-level observation baseline,
+applies explicit deltas and executes a model plan one verified H1 step at a
+time. A boundary change or invalid remaining action triggers documented
+replanning. A finished combat stops the H2-B probe. The H2-C full-run driver
+contract is in [`docs/H2C_FULL_RUN.md`](docs/H2C_FULL_RUN.md); its dedicated
+conversation GUI presentation is superseded by the MCP operator adapter
+specified in [`docs/MCP_ADAPTER.md`](docs/MCP_ADAPTER.md).
+Standalone full-run play uses `llm`; operator-supervised MCP sessions use
+`human_supervised` from attach.
+Chat accepts no action payload. Action authority in live mode is granted and
+revoked only through explicit operator control operations (`take_control`,
+`pause`, `release`) as specified in Section 31. Pause/continue is scoped to one
+live run and invalidates pending decisions through a control generation. No
+pause, chat or budget stop is a native terminal. Full-run automated acceptance
+requires the native terminal, complete model/native audit and normal isolation
+guards. The v1 MCP adapter exposes live attachment only; formal episode reset
+remains a launcher/driver responsibility outside the MCP boundary.
+
 ### 29.1 Backend interface
 
 Every backend implements one policy-neutral turn contract and returns:
@@ -1537,12 +1600,22 @@ hash. An independent verifier reruns the policy over the recorded public inputs
 and recomputes the complete decision chain; the policy's own summary is not
 sufficient evidence.
 
-## 31. Operator command center
+## 31. Operator interface
 
-The future H2 command center SHOULD reuse the established Harness control shell
-while presenting Slay the Spire-specific state.
+The H2 operator interface is an MCP adapter at the outer boundary, specified in
+[`docs/MCP_ADAPTER.md`](docs/MCP_ADAPTER.md). The operator interacts through an
+MCP-capable client such as a desktop agent host. The adapter exposes the H1
+public contract as MCP tools and adds no action authority of its own; every
+mutation still passes H1 validation. The v1 adapter attaches to live runs only
+and does not expose formal episode reset.
 
-It SHOULD display:
+The former dedicated desktop presentation described in
+[`docs/DESKTOP_REDESIGN.md`](docs/DESKTOP_REDESIGN.md) is superseded and is no
+longer the required operator interface. Its information requirements remain as
+the state the operator interface SHOULD present, rendered by the client agent
+from structured observations rather than by a dedicated application.
+
+The operator interface SHOULD present:
 
 - connection, native session, run, room, and decision identity;
 - character, ascension, act, floor, room, HP, max HP, gold, deck size, relic
@@ -1561,7 +1634,10 @@ run, room, or decision cannot be executed.
 
 In live mode, a normal informational message is conversation-only. Mutation
 requires either a clear current-turn operation request or an explicit automatic
-play switch bound to the current `run_id`. Changing backend or model remains an
+play switch bound to the current `run_id`, granted through an explicit operator
+control operation (`take_control`) and revoked by `pause`, `release`, or a run
+identity change. The model-facing side of the adapter MUST NOT grant itself
+authority. Changing backend or model remains an
 operator action; no failure may trigger automatic backend substitution.
 
 ## 32. Screenshot contract
@@ -1832,7 +1908,7 @@ The scripted subset is independently acceptable once the random-legal and
 deterministic greedy deliverables pass Section 38.3. The tactical solver adapter
 is optional and remains a separately labeled later H1-C extension.
 
-### H2: Model adapters and command center
+### H2: Model adapters and operator interface
 
 Deliverables:
 
@@ -1841,7 +1917,7 @@ Deliverables:
 - per-room sessions and bounded run memory;
 - compact baseline/delta prompts;
 - structured response and bounded repair;
-- operator command center and audit view;
+- MCP operator adapter and audit view;
 - `llm` and `hybrid_llm_solver` result separation;
 - manual visual and live-provider acceptance left to the operator.
 
@@ -1925,9 +2001,13 @@ H2 passes only when:
    controller nonce;
 8. usage and latency fields distinguish unavailable from zero;
 9. pure LLM and hybrid results remain separate;
-10. passive UI refresh is read-only;
+10. passive operator-interface reads are read-only;
 11. automated checks complete before operator manual acceptance;
-12. no automated UI tool claims manual acceptance on the operator's behalf.
+12. no automated tool claims manual acceptance on the operator's behalf;
+13. the MCP adapter adds no authority beyond the H1 public contract: every
+    mutation passes H1 validation, live action authority is granted and revoked
+    only through explicit operator control operations bound to the current run,
+    and formal episode reset is not exposed through MCP in v1.
 
 ## 39. Evidence-resolved decisions and remaining questions
 
@@ -2044,7 +2124,7 @@ The required order is:
 12. complete a full scripted native run;
 13. add baselines;
 14. port model backends;
-15. add the command center and screenshots.
+15. add the MCP operator adapter and screenshots.
 
 Model prompting, provider integration, and visual polish MUST NOT be used to
 paper over an incomplete H1 state/action contract.
@@ -2058,6 +2138,7 @@ paper over an incomplete H1 state/action contract.
 - [Kingdom Rush Harness specification](../kingdom-rush-harness/SPEC.md)
 - [Kingdom Rush H1 episode contract](../kingdom-rush-harness/docs/H1_EPISODE_API.md)
 - [Kingdom Rush OpenCode2 adapter contract](../kingdom-rush-harness/docs/H2_OPENCODE2.md)
+- [Model Context Protocol](https://modelcontextprotocol.io)
 
 References are informative unless a requirement in this specification makes a
 specific pinned version or behavior normative. External repositories must be

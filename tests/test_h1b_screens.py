@@ -269,9 +269,11 @@ def test_grid_and_hand_selection_publish_card_semantics_and_confirm() -> None:
     confirm_grid["game_state"]["screen_state"]["confirm_up"] = True
     confirm_grid["game_state"]["choice_list"] = []
     confirm_grid["available_commands"] = ["confirm", "cancel", "state"]
-    _, confirm_legal = normalize(confirm_grid)
+    confirm_observation, confirm_legal = normalize(confirm_grid)
+    assert confirm_observation["screen"]["selection"]["selected_cards"][0]["card_instance_id"] == observation["screen"]["selection"]["cards"][0]["card_instance_id"]
     assert confirm_legal.document["actions"][0]["type"] == "select_cards"
     assert confirm_legal.document["actions"][0]["payload"]["confirm"] is True
+    assert confirm_legal.document["actions"][0]["payload"]["card_instance_ids"] == [confirm_observation["screen"]["selection"]["selected_cards"][0]["card_instance_id"]]
 
     hand = raw_state(
         "HAND_SELECT",

@@ -1,0 +1,1126 @@
+{
+  "source": "Public operator observations only; Transient final Fading tick after Codex skip.",
+  "request_ids": {
+    "before": "000018e001f89b67dc00-6e968de8d05c45239b0b7a171ff064a6",
+    "after": "000018e001fa6822592c-47a566ad9f264c8995a3d4ce20aa5a5c"
+  },
+  "before": {
+    "observation": {
+      "act_id": "act_03",
+      "bridge": {
+        "protocol_version": "communicationmod-harness.v2",
+        "version": "1.2.1-sts-harness.4"
+      },
+      "combat": {
+        "turn": 5,
+        "card_in_play": null,
+        "monsters": [
+          {
+            "block": 0,
+            "current_hp": 815,
+            "half_dead": false,
+            "intent": "ATTACK",
+            "is_gone": false,
+            "max_hp": 999,
+            "monster_id": "Transient",
+            "move_adjusted_damage": 70,
+            "move_base_damage": 80,
+            "move_hits": 1,
+            "name": "倏忽魔",
+            "powers": [
+              {
+                "amount": 1,
+                "name": "消逝",
+                "power_id": "Fading"
+              },
+              {
+                "amount": -1,
+                "name": "变化",
+                "power_id": "Shifting"
+              },
+              {
+                "amount": 10,
+                "name": "镣铐",
+                "power_id": "Shackled"
+              },
+              {
+                "amount": -10,
+                "name": "力量",
+                "power_id": "Strength"
+              }
+            ],
+            "target_id": "combat_0019_monster_00_transient"
+          }
+        ]
+      },
+      "combat_id": "combat_0019",
+      "decision_id": "decision_000561",
+      "decision_kind": "card_reward",
+      "episode_id": "ep_live_ffed1e063882483487cdedaef131e9c0",
+      "fairness_profile": "player_visible.v1",
+      "native_session_id": "native_live_ffed1e063882483487cdedaef131e9c0",
+      "observation_hash": "sha256:49314e7d4ac8a413d6378571cca931dcd4d769dee395c4d6905b36eade19bbdb",
+      "ready_for_action": true,
+      "room_id": "room_0044",
+      "run": {
+        "act": 3,
+        "ascension": 4,
+        "character_id": "IRONCLAD",
+        "current_hp": 87,
+        "deck": [
+          {
+            "card_instance_id": "card_00004",
+            "card_id": "Strike_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00005",
+            "card_id": "Strike_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00006",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00007",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00008",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00009",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00010",
+            "card_id": "Bash",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00012",
+            "card_id": "Twin Strike",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00014",
+            "card_id": "Cleave",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00015",
+            "card_id": "Clothesline",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00016",
+            "card_id": "True Grit",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00021",
+            "card_id": "Whirlwind",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": true
+          },
+          {
+            "card_instance_id": "card_00025",
+            "card_id": "Carnage",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00032",
+            "card_id": "Spot Weakness",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00043",
+            "card_id": "Ghostly Armor",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00046",
+            "card_id": "Reaper",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00047",
+            "card_id": "Headbutt",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00051",
+            "card_id": "Immolate",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00054",
+            "card_id": "Shrug It Off",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00062",
+            "card_id": "Power Through",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00063",
+            "card_id": "Armaments",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00070",
+            "card_id": "Inflame",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00080",
+            "card_id": "Uppercut",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00097",
+            "card_id": "Shrug It Off",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00109",
+            "card_id": "Reaper",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00163",
+            "card_id": "Feed",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00174",
+            "card_id": "Battle Trance",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": true
+          },
+          {
+            "card_instance_id": "card_00179",
+            "card_id": "Shockwave",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00185",
+            "card_id": "Second Wind",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00182",
+            "card_id": "Pommel Strike",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          }
+        ],
+        "floor": 41,
+        "gold": 2,
+        "keys": {
+          "emerald": false,
+          "ruby": false,
+          "sapphire": false
+        },
+        "max_hp": 94,
+        "potions": [
+          {
+            "can_discard": false,
+            "can_use": false,
+            "description": "在战斗中使用药水来获得 增益 或 阻挠 敌人。",
+            "name": "药水栏",
+            "potion_id": "Potion Slot",
+            "potion_slot_id": "potion_slot_0",
+            "requires_target": false
+          },
+          {
+            "can_discard": false,
+            "can_use": false,
+            "description": "在战斗中使用药水来获得 增益 或 阻挠 敌人。",
+            "name": "药水栏",
+            "potion_id": "Potion Slot",
+            "potion_slot_id": "potion_slot_1",
+            "requires_target": false
+          },
+          {
+            "can_discard": false,
+            "can_use": false,
+            "description": "在战斗中使用药水来获得 增益 或 阻挠 敌人。",
+            "name": "药水栏",
+            "potion_id": "Potion Slot",
+            "potion_slot_id": "potion_slot_2",
+            "requires_target": false
+          }
+        ],
+        "relics": [
+          {
+            "relic_id": "Burning Blood"
+          },
+          {
+            "relic_id": "Mango"
+          },
+          {
+            "relic_id": "Shovel"
+          },
+          {
+            "relic_id": "Sundial"
+          },
+          {
+            "relic_id": "Cursed Key"
+          },
+          {
+            "relic_id": "MutagenicStrength"
+          },
+          {
+            "relic_id": "Nilry's Codex"
+          },
+          {
+            "relic_id": "Molten Egg 2"
+          },
+          {
+            "relic_id": "Bottled Flame"
+          },
+          {
+            "relic_id": "Runic Pyramid"
+          },
+          {
+            "relic_id": "Chemical X"
+          }
+        ],
+        "room_type": "MonsterRoom",
+        "terminal": false,
+        "visible_act_boss": "Donu and Deca"
+      },
+      "run_id": "run_live_native_live_ffed1e063882483487cdedaef131e9c0_2",
+      "schema_version": "sts-observation.v1",
+      "screen": {
+        "choices": [
+          {
+            "choice_id": "decision_000561_choice_00",
+            "choice_index": 0,
+            "label": "全身撞击"
+          },
+          {
+            "choice_id": "decision_000561_choice_01",
+            "choice_index": 1,
+            "label": "残暴"
+          },
+          {
+            "choice_id": "decision_000561_choice_02",
+            "choice_index": 2,
+            "label": "破灭"
+          }
+        ],
+        "decision_kind": "card_reward",
+        "is_screen_up": true,
+        "native_screen_name": "CARD_REWARD",
+        "native_screen_type": "CARD_REWARD",
+        "room_phase": "COMBAT",
+        "room_type": "MonsterRoom",
+        "card_reward": {
+          "bowl_available": false,
+          "cards": [
+            {
+              "base_cost": 1,
+              "block": -1,
+              "card_id": "Body Slam",
+              "card_instance_id": "card_00206",
+              "choice_id": "decision_000561_choice_00",
+              "cost": 1,
+              "cost_for_turn": 1,
+              "damage": -1,
+              "description": "造成你当前 格挡 值的伤害。",
+              "ethereal": false,
+              "exhausts": false,
+              "free_to_play_once": false,
+              "is_playable": false,
+              "magic_number": -1,
+              "name": "全身撞击",
+              "purge_on_use": false,
+              "rarity": "COMMON",
+              "requires_target": true,
+              "retain": false,
+              "self_retain": false,
+              "type": "ATTACK",
+              "upgrades": 0
+            },
+            {
+              "base_cost": 0,
+              "block": -1,
+              "card_id": "Brutality",
+              "card_instance_id": "card_00207",
+              "choice_id": "decision_000561_choice_01",
+              "cost": 0,
+              "cost_for_turn": 0,
+              "damage": -1,
+              "description": "在你的回合开始时，你失去1点生命，抽1张牌。",
+              "ethereal": false,
+              "exhausts": false,
+              "free_to_play_once": false,
+              "is_playable": true,
+              "magic_number": -1,
+              "name": "残暴",
+              "purge_on_use": false,
+              "rarity": "RARE",
+              "requires_target": false,
+              "retain": false,
+              "self_retain": false,
+              "type": "POWER",
+              "upgrades": 0
+            },
+            {
+              "base_cost": 1,
+              "block": -1,
+              "card_id": "Havoc",
+              "card_instance_id": "card_00208",
+              "choice_id": "decision_000561_choice_02",
+              "cost": 1,
+              "cost_for_turn": 1,
+              "damage": -1,
+              "description": "打出抽牌堆顶部的牌，将其 消耗 。",
+              "ethereal": false,
+              "exhausts": false,
+              "free_to_play_once": false,
+              "is_playable": false,
+              "magic_number": -1,
+              "name": "破灭",
+              "purge_on_use": false,
+              "rarity": "COMMON",
+              "requires_target": false,
+              "retain": false,
+              "self_retain": false,
+              "type": "SKILL",
+              "upgrades": 0
+            }
+          ],
+          "skip_available": true,
+          "source": "nilrys_codex"
+        }
+      },
+      "state_seq": 561
+    },
+    "legal_actions": {
+      "actions": [
+        {
+          "action_id": "action_94052cab3bcf662077b8",
+          "label": "Take 全身撞击",
+          "payload": {
+            "choice_id": "decision_000561_choice_00"
+          },
+          "presentation": {
+            "base_cost": 1,
+            "block": -1,
+            "card_id": "Body Slam",
+            "card_instance_id": "card_00206",
+            "choice_id": "decision_000561_choice_00",
+            "cost": 1,
+            "cost_for_turn": 1,
+            "damage": -1,
+            "description": "造成你当前 格挡 值的伤害。",
+            "ethereal": false,
+            "exhausts": false,
+            "free_to_play_once": false,
+            "is_playable": false,
+            "magic_number": -1,
+            "name": "全身撞击",
+            "purge_on_use": false,
+            "rarity": "COMMON",
+            "requires_target": true,
+            "retain": false,
+            "self_retain": false,
+            "type": "ATTACK",
+            "upgrades": 0
+          },
+          "selector": {
+            "card": {
+              "base_cost": 1,
+              "block": -1,
+              "card_id": "Body Slam",
+              "cost": 1,
+              "cost_for_turn": 1,
+              "damage": -1,
+              "free_to_play_once": false,
+              "magic_number": -1,
+              "occurrence_ordinal": 0,
+              "retain": false,
+              "self_retain": false,
+              "upgrades": 0,
+              "zone": "card_reward"
+            },
+            "decision_kind": "card_reward",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "take_card",
+            "type": "choose_option"
+          },
+          "type": "choose_option"
+        },
+        {
+          "action_id": "action_c5fa529bd731a8e36ce7",
+          "label": "Take 残暴",
+          "payload": {
+            "choice_id": "decision_000561_choice_01"
+          },
+          "presentation": {
+            "base_cost": 0,
+            "block": -1,
+            "card_id": "Brutality",
+            "card_instance_id": "card_00207",
+            "choice_id": "decision_000561_choice_01",
+            "cost": 0,
+            "cost_for_turn": 0,
+            "damage": -1,
+            "description": "在你的回合开始时，你失去1点生命，抽1张牌。",
+            "ethereal": false,
+            "exhausts": false,
+            "free_to_play_once": false,
+            "is_playable": true,
+            "magic_number": -1,
+            "name": "残暴",
+            "purge_on_use": false,
+            "rarity": "RARE",
+            "requires_target": false,
+            "retain": false,
+            "self_retain": false,
+            "type": "POWER",
+            "upgrades": 0
+          },
+          "selector": {
+            "card": {
+              "base_cost": 0,
+              "block": -1,
+              "card_id": "Brutality",
+              "cost": 0,
+              "cost_for_turn": 0,
+              "damage": -1,
+              "free_to_play_once": false,
+              "magic_number": -1,
+              "occurrence_ordinal": 0,
+              "retain": false,
+              "self_retain": false,
+              "upgrades": 0,
+              "zone": "card_reward"
+            },
+            "decision_kind": "card_reward",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "take_card",
+            "type": "choose_option"
+          },
+          "type": "choose_option"
+        },
+        {
+          "action_id": "action_2f134ba610f821a395b2",
+          "label": "Take 破灭",
+          "payload": {
+            "choice_id": "decision_000561_choice_02"
+          },
+          "presentation": {
+            "base_cost": 1,
+            "block": -1,
+            "card_id": "Havoc",
+            "card_instance_id": "card_00208",
+            "choice_id": "decision_000561_choice_02",
+            "cost": 1,
+            "cost_for_turn": 1,
+            "damage": -1,
+            "description": "打出抽牌堆顶部的牌，将其 消耗 。",
+            "ethereal": false,
+            "exhausts": false,
+            "free_to_play_once": false,
+            "is_playable": false,
+            "magic_number": -1,
+            "name": "破灭",
+            "purge_on_use": false,
+            "rarity": "COMMON",
+            "requires_target": false,
+            "retain": false,
+            "self_retain": false,
+            "type": "SKILL",
+            "upgrades": 0
+          },
+          "selector": {
+            "card": {
+              "base_cost": 1,
+              "block": -1,
+              "card_id": "Havoc",
+              "cost": 1,
+              "cost_for_turn": 1,
+              "damage": -1,
+              "free_to_play_once": false,
+              "magic_number": -1,
+              "occurrence_ordinal": 0,
+              "retain": false,
+              "self_retain": false,
+              "upgrades": 0,
+              "zone": "card_reward"
+            },
+            "decision_kind": "card_reward",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "take_card",
+            "type": "choose_option"
+          },
+          "type": "choose_option"
+        },
+        {
+          "action_id": "action_315b702461c79c7b9638",
+          "label": "Skip",
+          "payload": {
+            "semantic": "skip"
+          },
+          "selector": {
+            "decision_kind": "card_reward",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "skip",
+            "type": "return_or_skip"
+          },
+          "type": "return_or_skip"
+        }
+      ],
+      "decision_id": "decision_000561",
+      "episode_id": "ep_live_ffed1e063882483487cdedaef131e9c0",
+      "legal_actions_hash": "sha256:19dae7143be4c8885e14a1e515d35e339a89e1a333e253f28682de68d8f3ac8e",
+      "native_session_id": "native_live_ffed1e063882483487cdedaef131e9c0",
+      "observation_hash": "sha256:49314e7d4ac8a413d6378571cca931dcd4d769dee395c4d6905b36eade19bbdb",
+      "run_id": "run_live_native_live_ffed1e063882483487cdedaef131e9c0_2",
+      "schema_version": "sts-legal-actions.v1",
+      "state_seq": 561,
+      "templates": []
+    }
+  },
+  "after": {
+    "observation": {
+      "act_id": "act_03",
+      "bridge": {
+        "protocol_version": "communicationmod-harness.v2",
+        "version": "1.2.1-sts-harness.4"
+      },
+      "combat": null,
+      "combat_id": "combat_0019",
+      "decision_id": "decision_000562",
+      "decision_kind": "combat_reward",
+      "episode_id": "ep_live_ffed1e063882483487cdedaef131e9c0",
+      "fairness_profile": "player_visible.v1",
+      "native_session_id": "native_live_ffed1e063882483487cdedaef131e9c0",
+      "observation_hash": "sha256:1ec8337f1f2f69cd6ddacdb39c3707f44142cd96ed0b1e998a326e4315649c5e",
+      "ready_for_action": true,
+      "room_id": "room_0044",
+      "run": {
+        "act": 3,
+        "ascension": 4,
+        "character_id": "IRONCLAD",
+        "current_hp": 61,
+        "deck": [
+          {
+            "card_instance_id": "card_00004",
+            "card_id": "Strike_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00005",
+            "card_id": "Strike_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00006",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00007",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00008",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00009",
+            "card_id": "Defend_R",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00010",
+            "card_id": "Bash",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00012",
+            "card_id": "Twin Strike",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00014",
+            "card_id": "Cleave",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00015",
+            "card_id": "Clothesline",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00016",
+            "card_id": "True Grit",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00021",
+            "card_id": "Whirlwind",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00025",
+            "card_id": "Carnage",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00032",
+            "card_id": "Spot Weakness",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00043",
+            "card_id": "Ghostly Armor",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00046",
+            "card_id": "Reaper",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00047",
+            "card_id": "Headbutt",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00051",
+            "card_id": "Immolate",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00054",
+            "card_id": "Shrug It Off",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00062",
+            "card_id": "Power Through",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00063",
+            "card_id": "Armaments",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00070",
+            "card_id": "Inflame",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00080",
+            "card_id": "Uppercut",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00097",
+            "card_id": "Shrug It Off",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00109",
+            "card_id": "Reaper",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00163",
+            "card_id": "Feed",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00174",
+            "card_id": "Battle Trance",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00179",
+            "card_id": "Shockwave",
+            "upgrades": 0,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00185",
+            "card_id": "Second Wind",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          },
+          {
+            "card_instance_id": "card_00182",
+            "card_id": "Pommel Strike",
+            "upgrades": 1,
+            "misc": null,
+            "is_playable": false
+          }
+        ],
+        "floor": 41,
+        "gold": 2,
+        "keys": {
+          "emerald": false,
+          "ruby": false,
+          "sapphire": false
+        },
+        "max_hp": 94,
+        "potions": [
+          {
+            "can_discard": false,
+            "can_use": false,
+            "description": "在战斗中使用药水来获得 增益 或 阻挠 敌人。",
+            "name": "药水栏",
+            "potion_id": "Potion Slot",
+            "potion_slot_id": "potion_slot_0",
+            "requires_target": false
+          },
+          {
+            "can_discard": false,
+            "can_use": false,
+            "description": "在战斗中使用药水来获得 增益 或 阻挠 敌人。",
+            "name": "药水栏",
+            "potion_id": "Potion Slot",
+            "potion_slot_id": "potion_slot_1",
+            "requires_target": false
+          },
+          {
+            "can_discard": false,
+            "can_use": false,
+            "description": "在战斗中使用药水来获得 增益 或 阻挠 敌人。",
+            "name": "药水栏",
+            "potion_id": "Potion Slot",
+            "potion_slot_id": "potion_slot_2",
+            "requires_target": false
+          }
+        ],
+        "relics": [
+          {
+            "relic_id": "Burning Blood"
+          },
+          {
+            "relic_id": "Mango"
+          },
+          {
+            "relic_id": "Shovel"
+          },
+          {
+            "relic_id": "Sundial"
+          },
+          {
+            "relic_id": "Cursed Key"
+          },
+          {
+            "relic_id": "MutagenicStrength"
+          },
+          {
+            "relic_id": "Nilry's Codex"
+          },
+          {
+            "relic_id": "Molten Egg 2"
+          },
+          {
+            "relic_id": "Bottled Flame"
+          },
+          {
+            "relic_id": "Runic Pyramid"
+          },
+          {
+            "relic_id": "Chemical X"
+          }
+        ],
+        "room_type": "MonsterRoom",
+        "terminal": false,
+        "visible_act_boss": "Donu and Deca"
+      },
+      "run_id": "run_live_native_live_ffed1e063882483487cdedaef131e9c0_2",
+      "schema_version": "sts-observation.v1",
+      "screen": {
+        "choices": [
+          {
+            "choice_id": "decision_000562_choice_00",
+            "choice_index": 0,
+            "label": "gold"
+          },
+          {
+            "choice_id": "decision_000562_choice_01",
+            "choice_index": 1,
+            "label": "potion"
+          },
+          {
+            "choice_id": "decision_000562_choice_02",
+            "choice_index": 2,
+            "label": "card"
+          }
+        ],
+        "decision_kind": "combat_reward",
+        "is_screen_up": true,
+        "native_screen_name": "COMBAT_REWARD",
+        "native_screen_type": "COMBAT_REWARD",
+        "room_phase": "COMPLETE",
+        "room_type": "MonsterRoom",
+        "combat_reward": {
+          "rewards": [
+            {
+              "choice_id": "decision_000562_choice_00",
+              "gold": 14,
+              "reward_id": "decision_000562_reward_00",
+              "reward_type": "GOLD"
+            },
+            {
+              "choice_id": "decision_000562_choice_01",
+              "potion": {
+                "can_discard": true,
+                "can_use": false,
+                "description": "获得 5 点 力量 。在你的回合结束时，失去 5 点 力量 。",
+                "name": "类固醇药水",
+                "potion_id": "SteroidPotion",
+                "potion_slot_id": "potion_slot_1",
+                "requires_target": false
+              },
+              "reward_id": "decision_000562_reward_01",
+              "reward_type": "POTION"
+            },
+            {
+              "choice_id": "decision_000562_choice_02",
+              "reward_id": "decision_000562_reward_02",
+              "reward_type": "CARD"
+            }
+          ]
+        }
+      },
+      "state_seq": 562
+    },
+    "legal_actions": {
+      "actions": [
+        {
+          "action_id": "action_c709ba683fe246b5bca6",
+          "label": "Claim gold reward",
+          "payload": {
+            "choice_id": "decision_000562_choice_00"
+          },
+          "presentation": {
+            "choice_id": "decision_000562_choice_00",
+            "gold": 14,
+            "reward_id": "decision_000562_reward_00",
+            "reward_type": "GOLD"
+          },
+          "selector": {
+            "decision_kind": "combat_reward",
+            "gold": 14,
+            "potion_id": null,
+            "relic_id": null,
+            "reward_type": "GOLD",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "claim_reward",
+            "type": "choose_option"
+          },
+          "type": "choose_option"
+        },
+        {
+          "action_id": "action_da14b36fda5b3b95ff75",
+          "label": "Claim potion reward",
+          "payload": {
+            "choice_id": "decision_000562_choice_01"
+          },
+          "presentation": {
+            "choice_id": "decision_000562_choice_01",
+            "potion": {
+              "can_discard": true,
+              "can_use": false,
+              "description": "获得 5 点 力量 。在你的回合结束时，失去 5 点 力量 。",
+              "name": "类固醇药水",
+              "potion_id": "SteroidPotion",
+              "potion_slot_id": "potion_slot_1",
+              "requires_target": false
+            },
+            "reward_id": "decision_000562_reward_01",
+            "reward_type": "POTION"
+          },
+          "selector": {
+            "decision_kind": "combat_reward",
+            "gold": null,
+            "potion_id": "SteroidPotion",
+            "relic_id": null,
+            "reward_type": "POTION",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "claim_reward",
+            "type": "choose_option"
+          },
+          "type": "choose_option"
+        },
+        {
+          "action_id": "action_3a76f3e17fd5943cf9ce",
+          "label": "Claim card reward",
+          "payload": {
+            "choice_id": "decision_000562_choice_02"
+          },
+          "presentation": {
+            "choice_id": "decision_000562_choice_02",
+            "reward_id": "decision_000562_reward_02",
+            "reward_type": "CARD"
+          },
+          "selector": {
+            "decision_kind": "combat_reward",
+            "gold": null,
+            "potion_id": null,
+            "relic_id": null,
+            "reward_type": "CARD",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "claim_reward",
+            "type": "choose_option"
+          },
+          "type": "choose_option"
+        },
+        {
+          "action_id": "action_45ad6884837756187477",
+          "label": "Proceed",
+          "payload": {},
+          "selector": {
+            "decision_kind": "combat_reward",
+            "schema_version": "sts-action-selector.v1",
+            "semantic": "proceed",
+            "type": "proceed"
+          },
+          "type": "proceed"
+        }
+      ],
+      "decision_id": "decision_000562",
+      "episode_id": "ep_live_ffed1e063882483487cdedaef131e9c0",
+      "legal_actions_hash": "sha256:0f871926a3cf811557c6e2bd73dd10a293afe29e596274b1ba5c1536347a5b15",
+      "native_session_id": "native_live_ffed1e063882483487cdedaef131e9c0",
+      "observation_hash": "sha256:1ec8337f1f2f69cd6ddacdb39c3707f44142cd96ed0b1e998a326e4315649c5e",
+      "run_id": "run_live_native_live_ffed1e063882483487cdedaef131e9c0_2",
+      "schema_version": "sts-legal-actions.v1",
+      "state_seq": 562,
+      "templates": []
+    }
+  }
+}
