@@ -9,10 +9,12 @@ It does not start another model, choose replacement actions, or launch a game.
 
 ## Start and control
 
-From the project directory:
+Complete [GETTING_STARTED.md](GETTING_STARTED.md) first to install the virtual
+environment, configure paths and start the Steam game. From the project root:
 
 ```powershell
-python tools/mcp_live_client.py start --max-plans 80
+$StsStart = & .\.venv\Scripts\python.exe .\tools\mcp_live_client.py start --max-plans 80 | ConvertFrom-Json
+$StsSession = $StsStart.session_directory
 ```
 
 The command starts a hidden local worker and returns `session_directory`.
@@ -23,7 +25,7 @@ terminal call. There is no need for a model round to create a request file:
 ```powershell
 @'
 {"op":"take_control"}
-'@ | python tools/mcp_live_client.py request <session-directory> --view play
+'@ | & .\.venv\Scripts\python.exe .\tools\mcp_live_client.py request $StsSession --view play
 ```
 
 Use ASCII JSON (Unicode escapes for non-ASCII labels) with Windows PowerShell's
@@ -204,7 +206,7 @@ conversation-side JavaScript cache is required. `sts_observe` with
 CLI context recovery reads the **same saved request**, without another action:
 
 ```powershell
-python tools/mcp_live_client.py result <session-directory> <request-id> --view play --full-context
+& .\.venv\Scripts\python.exe .\tools\mcp_live_client.py result $StsSession $StsRequestId --view play --full-context
 ```
 
 `full_context` expands descriptions and lists and supplies the complete lookup.
@@ -286,7 +288,7 @@ If the caller times out or loses the worker, the error includes `request_id`.
 Retrieve that same result without sending any new game action:
 
 ```powershell
-python tools/mcp_live_client.py result <session-directory> <request-id> --view play --full-context
+& .\.venv\Scripts\python.exe .\tools\mcp_live_client.py result $StsSession $StsRequestId --view play --full-context
 ```
 
 An absent reply is an unknown outcome, not permission to replay. Worker session

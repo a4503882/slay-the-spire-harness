@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -31,6 +32,33 @@ def test_launchable_python_prefers_running_interpreter_when_not_store(monkeypatc
     fake.write_bytes(b"x")
     monkeypatch.setattr(sys, "executable", str(fake))
     assert episode_launcher._launchable_python_executable().resolve() == fake.resolve()
+
+
+def test_relocated_installation_paths_are_shared_by_launch_and_install(tmp_path) -> None:
+    import json
+    import os
+    import subprocess
+
+    game = tmp_path / "Steam library" / "steamapps" / "common" / "SlayTheSpire"
+    workshop = tmp_path / "Other library" / "steamapps" / "workshop" / "content" / "646570"
+    environment = {**os.environ, "STS_GAME_ROOT": str(game), "STS_WORKSHOP_ROOT": str(workshop)}
+    environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+    script = (
+        "import json\n"
+        "from sts_harness import episode_launcher, steam_install, steam_launch\n"
+        "paths = [episode_launcher.GAME_ROOT, episode_launcher.WORKSHOP_ROOT,\n"
+        "         episode_launcher.STEAM_MANIFEST, steam_install.GAME_ROOT,\n"
+        "         steam_install.WORKSHOP_ROOT, steam_launch.GAME_ROOT, steam_launch.WORKSHOP_ROOT]\n"
+        "print(json.dumps([str(path) for path in paths]))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path, env=environment, capture_output=True, text=True, check=True,
+    )
+    assert json.loads(result.stdout) == [
+        str(game), str(workshop), str(game.parent.parent / "appmanifest_646570.acf"),
+        str(game), str(workshop), str(game), str(workshop),
+    ]
 
 
 def test_launcher_steam_preflight_ignores_service_and_finds_client(monkeypatch) -> None:

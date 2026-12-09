@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param()
+param(
+    [string]$GameRoot = $env:STS_GAME_ROOT,
+    [string]$WorkshopRoot = $env:STS_WORKSHOP_ROOT
+)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -9,20 +12,26 @@ $artifactPath = Join-Path $bridgeRoot 'target\CommunicationMod.jar'
 $buildRoot = Join-Path $projectRoot 'artifacts\build'
 $reportPath = Join-Path $buildRoot 'bridge-build.json'
 
+if (-not $GameRoot) { $GameRoot = 'F:\SteamLibrary\steamapps\common\SlayTheSpire' }
+if (-not $WorkshopRoot) {
+    $steamApps = Split-Path -Parent (Split-Path -Parent $GameRoot)
+    $WorkshopRoot = Join-Path $steamApps 'workshop\content\646570'
+}
+
 $targets = @(
     @{
         Name = 'game'
-        Path = 'F:\SteamLibrary\steamapps\common\SlayTheSpire\desktop-1.0.jar'
+        Path = Join-Path $GameRoot 'desktop-1.0.jar'
         Sha256 = 'CFAD868AC8D65A88E71A0BF096FB09F78811E553EFFE0787C5309A655E081673'
     },
     @{
         Name = 'modthespire'
-        Path = 'F:\SteamLibrary\steamapps\workshop\content\646570\1605060445\ModTheSpire.jar'
+        Path = Join-Path $WorkshopRoot '1605060445\ModTheSpire.jar'
         Sha256 = '541B5E8A875D2A404A5A6D54F4A6F814284B0CF71ACB9245239D9C5EF50EA604'
     },
     @{
         Name = 'basemod'
-        Path = 'F:\SteamLibrary\steamapps\workshop\content\646570\1605833019\BaseMod.jar'
+        Path = Join-Path $WorkshopRoot '1605833019\BaseMod.jar'
         Sha256 = 'C3353C10E64C621B723E9FD7D0502DFA796F828B101B68513594A5F5EF83FBAF'
     }
 )

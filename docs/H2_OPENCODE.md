@@ -125,7 +125,8 @@ V2 endpoints from the KR adapter are not assumed compatible.
 
 ## Commands for Master's manual acceptance
 
-Run from `C:\Users\a4503\Documents\Auto\slay-the-spire-harness` in PowerShell.
+Run from the cloned project root in PowerShell. Complete
+[GETTING_STARTED.md](GETTING_STARTED.md) first to configure local paths.
 
 ```powershell
 # Read-only catalog/config/session-permission check; no inference or game.

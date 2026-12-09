@@ -128,7 +128,12 @@ def test_game_launch_enables_log_window_agent_before_mts(tmp_path):
     agent = f'-javaagent:{installed / "steam-bootstrap.jar"}'
     assert command.count(agent) == 1 and command.index(agent) < command.index('-jar')
     assert command[command.index('-jar') + 1] == str(installed / 'ModTheSpire.jar')
-    assert command[command.index('--mods') + 1] == 'basemod,CommunicationMod,timemachine'
+    assert command[command.index('--mods') + 1] == 'basemod,CommunicationMod'
+    mods = tmp_path / 'mods'
+    mods.mkdir()
+    (mods / 'TimeMachine.jar').write_bytes(b'optional existing mod')
+    existing_install = steam_game_command(tmp_path / 'java.exe', installed)
+    assert existing_install[existing_install.index('--mods') + 1] == 'basemod,CommunicationMod,timemachine'
 
 
 def test_bootstrap_window_agent_builds_and_verifies_on_java8_without_ui(tmp_path):
@@ -136,7 +141,9 @@ def test_bootstrap_window_agent_builds_and_verifies_on_java8_without_ui(tmp_path
     import zipfile
     from sts_harness.steam_install import build_bootstrap
     from sts_harness.episode_launcher import GAME_ROOT, WORKSHOP_ROOT
-    jdk = Path(r'C:\Users\a4503\.jdks\jbr-21.0.11')
+    import os
+    jdk = Path(os.environ.get('STS_HARNESS_JDK') or os.environ.get('JAVA_HOME')
+               or r'C:\Users\a4503\.jdks\jbr-21.0.11')
     if not (jdk / 'bin/javac.exe').is_file() or not (GAME_ROOT / 'jre/bin/java.exe').is_file():
         pytest.skip('Local Java 8 runtime and build JDK required')
     if not (WORKSHOP_ROOT / '1605060445/ModTheSpire.jar').is_file():

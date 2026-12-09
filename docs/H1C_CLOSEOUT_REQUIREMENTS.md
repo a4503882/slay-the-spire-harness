@@ -6,7 +6,7 @@
 
 在当前正确性修复基础上，完成 H1-C scripted baseline 的正式 native suite、独立验证和文档收尾，交付可由 Master 手动签收的证据。
 
-工作目录：`C:\Users\a4503\Documents\Auto\slay-the-spire-harness`。
+工作目录：实际克隆的项目根目录。
 
 只处理 H1-C 收尾及阻碍收尾的具体缺陷。不要实现 H2、调用模型 provider、制作 UI、增加 tactical solver、扩大 seed 矩阵、增加角色或并行运行。不要重构 KR，也不要创建子代理或额外 Codex 任务。
 
@@ -65,7 +65,7 @@ greedy run 目录：
 规范检查入口如下，不要使用裸 `python -m pytest -q` 代替整棵进程树的 PYTHONPATH 设置：
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\a4503\Documents\Auto\slay-the-spire-harness'
+# 在项目克隆根目录执行；首次安装见 docs/GETTING_STARTED.md。
 .\tools\run_tests.ps1
 .\tools\run_h1c_scripted.ps1 -SkipBuild
 .\tools\verify_h1c_scripted.ps1 -SuiteDir '.\artifacts\h1c-scripted-corpus\<本次实际生成的目录>'

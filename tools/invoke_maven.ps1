@@ -29,12 +29,14 @@ if (-not (Test-Path -LiteralPath $mavenCommand)) {
 
 $jdkRoot = if ($env:STS_HARNESS_JDK) {
     $env:STS_HARNESS_JDK
+} elseif ($env:JAVA_HOME) {
+    $env:JAVA_HOME
 } else {
     'C:\Users\a4503\.jdks\jbr-21.0.11'
 }
 $javac = Join-Path $jdkRoot 'bin\javac.exe'
 if (-not (Test-Path -LiteralPath $javac)) {
-    throw "Harness JDK compiler not found: $javac"
+    throw "Harness JDK compiler not found: $javac. Set STS_HARNESS_JDK or JAVA_HOME to your JDK directory."
 }
 
 $previousJavaHome = $env:JAVA_HOME

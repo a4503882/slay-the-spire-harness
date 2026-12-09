@@ -29,9 +29,9 @@ from .scripted_baseline import run_scripted_baseline_episode
 from .scripted_policy import policy_descriptor
 
 
-GAME_ROOT = Path(r"F:\SteamLibrary\steamapps\common\SlayTheSpire")
-WORKSHOP_ROOT = Path(r"F:\SteamLibrary\steamapps\workshop\content\646570")
-STEAM_MANIFEST = Path(r"F:\SteamLibrary\steamapps\appmanifest_646570.acf")
+GAME_ROOT = Path(os.environ.get("STS_GAME_ROOT") or r"F:\SteamLibrary\steamapps\common\SlayTheSpire")
+WORKSHOP_ROOT = Path(os.environ.get("STS_WORKSHOP_ROOT") or GAME_ROOT.parent.parent / "workshop/content/646570")
+STEAM_MANIFEST = GAME_ROOT.parent.parent / "appmanifest_646570.acf"
 GAME_JAR_SHA256 = "CFAD868AC8D65A88E71A0BF096FB09F78811E553EFFE0787C5309A655E081673"
 GAME_EXE_SHA256 = "44B8EACFD3843A8666E980DC9C71A50A069EF58610FB134464D1B606434C9603"
 MTS_SHA256 = "541B5E8A875D2A404A5A6D54F4A6F814284B0CF71ACB9245239D9C5EF50EA604"

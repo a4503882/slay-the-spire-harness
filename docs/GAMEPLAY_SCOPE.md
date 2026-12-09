@@ -38,7 +38,7 @@ After the running Slay the Spire game has been closed by Master, install the
 new bridge using the existing guarded installer, then launch the game from Steam:
 
 ```powershell
-.\tools\install_steam_live.ps1 -Apply
+& .\.venv\Scripts\python.exe -m sts_harness.steam_install --project-root . --apply
 python tools/mcp_live_client.py start --max-plans 80
 ```
 

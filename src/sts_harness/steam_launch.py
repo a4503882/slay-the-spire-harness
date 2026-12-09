@@ -50,9 +50,12 @@ def desktop_already_running(project: Path) -> bool:
 
 
 def steam_game_command(java: Path, installed: Path) -> list[str]:
+    mods = ["basemod", "CommunicationMod"]
+    if (installed.parent / "mods/TimeMachine.jar").is_file():
+        mods.append("timemachine")
     return [str(java), "-Xmx1G", f"-javaagent:{installed / 'steam-bootstrap.jar'}",
             "-jar", str(installed / "ModTheSpire.jar"), "--skip-launcher", "--skip-intro",
-            "--mods", "basemod,CommunicationMod,timemachine"]
+            "--mods", ",".join(mods)]
 
 
 def launch(project: Path, *, start_gui: bool = False, original_command: list[str] | None = None) -> dict:

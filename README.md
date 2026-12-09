@@ -10,12 +10,13 @@ The normative design is in [`SPEC.md`](SPEC.md).
 
 ## 中文使用指南
 
+- **首次使用：[安装与 MCP 接入完整指南](docs/GETTING_STARTED.md)**。从克隆、Python 环境、游戏/JDK 路径配置，到 Bridge 构建、Steam 启动和 MCP 接管，按顺序完成。
 - [原生 Bridge 接管与日常使用](skills/play-slay-the-spire/SKILL.md)：直接 MCP、CLI 接入、连续游玩、暂停和交还。
 - [连续计划与状态回执](skills/play-slay-the-spire/references/operator-protocol.md)：请求格式、状态视图、工作流和异常处理。
 - [Steam 启动与安装说明](docs/STEAM_LIVE.md)、[MCP 客户端配置](docs/MCP_ADAPTER.md)及[支持的角色与难度](docs/GAMEPLAY_SCOPE.md)。
 
 仓库附带完整的 `play-slay-the-spire` 技能目录；可复制到客户端的技能目录使用。
-指南中的项目目录和 Python 路径沿用当前 Windows 安装，换机器时请替换为实际路径。
+指南使用实际克隆目录和项目虚拟环境；配置示例可自动生成本机的完整路径。
 
 ## Current status
 
@@ -49,21 +50,24 @@ require separate model calls. The worker defaults to an 80-plan request budget;
 live acceptance and real Act-level token measurements remain with Master.
 
 ```powershell
-python tools/mcp_live_client.py start --max-plans 80
-python tools/mcp_live_client.py request <session-directory> --file request.json
+$StsStart = & .\.venv\Scripts\python.exe .\tools\mcp_live_client.py start --max-plans 80 | ConvertFrom-Json
+$StsSession = $StsStart.session_directory
+@'
+{"op":"status"}
+'@ | & .\.venv\Scripts\python.exe .\tools\mcp_live_client.py request $StsSession --view play
 ```
 
 ## Conversation GUI
 
 ### Daily Steam entry
 
-The Steam auto-GUI integration is installed for app `646570`. Use Steam's normal
-**Play** entry: the game's launcher now starts the pinned modded game and opens
-the command window attached to that same process. Steam stays open. Start or
-continue a supported vanilla run in the game; the GUI observes until **模型接管** is
-clicked. **交还手动** or closing the GUI leaves the game running. The window
-shows **Steam · 正常存档**. See [`docs/STEAM_LIVE.md`](docs/STEAM_LIVE.md) for
-installed paths and manual Steam-launch acceptance, which is still pending.
+Follow the [installation guide](docs/GETTING_STARTED.md) once to build/install
+the bridge and configure Steam's launch option. Steam's normal **Play** entry
+then starts the pinned modded game and live sidecar. Steam stays open. Start or
+continue a supported vanilla run in the game and attach the configured stdio
+MCP client. Control begins with `sts_take_control`; `sts_release` returns manual
+control while the game stays running. The legacy GUI is optional and stays
+closed by default. See [`docs/STEAM_LIVE.md`](docs/STEAM_LIVE.md) for details.
 
 ### Manual window / isolated run entry
 

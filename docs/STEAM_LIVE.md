@@ -1,5 +1,11 @@
 # Steam launch + live MCP attachment
 
+For a fresh clone, start with [the installation and MCP setup guide](GETTING_STARTED.md).
+`<project>` below means your absolute clone directory; `<game>` means the Steam
+game directory configured by `STS_GAME_ROOT`. `STS_WORKSHOP_ROOT` selects the
+Workshop content directory. Build/install use `STS_HARNESS_JDK`, then `JAVA_HOME`.
+Set these before building/installing and let a newly started Steam inherit them.
+
 ## Scope
 
 The normal Steam launch of app 646570 enters the Harness through a one-time,
@@ -79,7 +85,7 @@ attachment and UI acceptance are Master's manual phase.
 
 Installation completed with readback checks:
 
-- Target: `F:\SteamLibrary\steamapps\common\SlayTheSpire`, app 646570,
+- Target: `<game>` (the configured Steam game directory), app 646570,
   build 10180494; original EXE/JAR hashes verified before installation.
 - `config.json` selects `sts.harness.SteamBootstrap`, adds the owned JAR to
   classPath and adds project/Python properties; other fields/VM args preserved.
@@ -118,8 +124,15 @@ One-time setup (operator, in the Steam client): right-click Slay the Spire →
 Properties → Launch Options, and enter exactly:
 
 ```text
-"C:\Users\a4503\AppData\Local\Programs\Python\Python310\pythonw.exe" "C:\Users\a4503\Documents\Auto\slay-the-spire-harness\tools\steam_live_entry.py" %command%
+"<project>\.venv\Scripts\pythonw.exe" "<project>\tools\steam_live_entry.py" %command%
 ```
+
+Replace `<project>` with the actual clone directory. Section 5 of
+[GETTING_STARTED.md](GETTING_STARTED.md#5-设置-steam-的正常启动入口) generates the
+whole line from your current project path, including quotes. The base Python
+must be a python.org installation with `pythonw.exe`; the project `.venv` is
+created from that installation. Use the same environment for build/install,
+the Steam wrapper, and the MCP client.
 
 The interpreter must be the python.org install, not the Microsoft Store build:
 the Store build's real executable under `Program Files\WindowsApps` is
@@ -163,8 +176,8 @@ contract. An old pointer never starts a game. These logs are not benchmark score
 To inspect/reapply registration with Slay the Spire closed:
 
 ```powershell
-.\tools\install_steam_live.ps1
-.\tools\install_steam_live.ps1 -Apply
+& .\.venv\Scripts\python.exe -m sts_harness.steam_install --project-root .
+& .\.venv\Scripts\python.exe -m sts_harness.steam_install --project-root . --apply
 ```
 
 The installer stops on changed game/build hashes, an unexpected launcher or
@@ -176,4 +189,4 @@ No helper-file deletion is required to disable the hook; retain all run records.
 
 References: [ModTheSpire loading](https://github.com/kiooeht/ModTheSpire),
 [Packr configuration](https://github.com/libgdx/packr). Installed local hashes and
-the Java 8 self-test bind this implementation to this machine.
+the Java 8 self-test identify the supported target versions.

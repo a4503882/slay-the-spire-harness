@@ -70,7 +70,7 @@ Automated checks:
 ## Launch and manual review
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\a4503\Documents\Auto\slay-the-spire-harness'
+# Run from the cloned project root after completing GETTING_STARTED.md.
 .\tools\start_gui.ps1
 ```
 

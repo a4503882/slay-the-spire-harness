@@ -95,7 +95,7 @@ launch or operate the GUI for acceptance without current-turn authorization.
 
 ## Start the GUI
 
-From `C:\Users\a4503\Documents\Auto\slay-the-spire-harness`:
+From the cloned project root, after completing [GETTING_STARTED.md](GETTING_STARTED.md):
 
 ```powershell
 .\tools\start_gui.ps1

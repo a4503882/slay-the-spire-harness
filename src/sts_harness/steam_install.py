@@ -37,7 +37,8 @@ def configured_game(original: dict, project: Path, pythonw: Path) -> dict:
 
 
 def build_bootstrap(project: Path) -> Path:
-    jdk = Path(r"C:\Users\a4503\.jdks\jbr-21.0.11")
+    jdk = Path(os.environ.get("STS_HARNESS_JDK") or os.environ.get("JAVA_HOME")
+               or r"C:\Users\a4503\.jdks\jbr-21.0.11")
     target = project / "artifacts/steam-bootstrap-build"
     classes = target / "classes"
     classes.mkdir(parents=True, exist_ok=True)

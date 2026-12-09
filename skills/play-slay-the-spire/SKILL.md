@@ -9,10 +9,12 @@ description: 由当前客户端模型通过本机 Slay the Spire 原生 Harness 
 
 本技能只教接入、观察、提交计划和核对结果，不包含路线、配牌、事件答案或任何一局的存档。游戏效果由原生游戏执行，模型只能依据 `player_visible.v1` 观察和当前合法动作做决定。
 
-## 本机入口与范围
+## 安装、路径与接入
 
-- 项目：`C:\Users\a4503\Documents\Auto\slay-the-spire-harness`
-- Python：`C:\Users\a4503\AppData\Local\Programs\Python\Python310\python.exe`
+- 首次使用先完成项目 `docs/GETTING_STARTED.md`，或阅读仓库的[安装与 MCP 接入指南](https://github.com/a4503882/slay-the-spire-harness/blob/main/docs/GETTING_STARTED.md)。其中包含依赖、路径配置、Bridge 安装、Steam 启动选项和可生成实际路径的 MCP 配置。
+- 项目：实际克隆的 `slay-the-spire-harness` 根目录，下文记为 `$StsProject`。技能目录与项目目录可以不同；执行工具时先进入项目根目录。
+- Python：项目虚拟环境 `.venv\Scripts\python.exe`，下文记为 `$StsPython`。在项目根目录运行 `python -m venv .venv`，再用该解释器运行 `-m pip install -e .`；基础解释器使用 python.org 的 Python 3.10+。
+- 游戏与模组路径由 `STS_GAME_ROOT`、`STS_WORKSHOP_ROOT` 指定，构建 JDK 由 `STS_HARNESS_JDK` 或 `JAVA_HOME` 指定。按安装指南配置并让 Steam 继承环境变量。
 - 默认入口：当前会话已经注册的直接 MCP `sts_plan`；没有该工具时，使用项目内持久客户端 `tools\mcp_live_client.py` 和 `--view play`。不为切换入口编辑全局配置或重启 App。
 - 四个角色：`IRONCLAD`、`THE_SILENT`、`DEFECT`、`WATCHER`；进阶为整数 **0–20**。扩展范围需要游戏实际加载桥接 `1.2.1-sts-harness.4`；旧桥接仅保留铁甲战士 A0。
 - 正常 Steam 游戏拥有自己的存档和解锁。不要修改存档、解锁状态、属性、随机数或游戏内存，也不要读取隐藏抽牌顺序、未来奖励、种子、原始 UUID 或原生私有日志来决定打法。
@@ -28,9 +30,8 @@ description: 由当前客户端模型通过本机 Slay the Spire 原生 Harness 
 只有当前工具未注册 `sts_plan` 时，才走下列 CLI 入口：
 
 ```powershell
-$StsProject = 'C:\Users\a4503\Documents\Auto\slay-the-spire-harness'
-$StsPython = 'C:\Users\a4503\AppData\Local\Programs\Python\Python310\python.exe'
-Set-Location -LiteralPath $StsProject
+$StsProject = (Get-Location).Path  # 当前目录应为项目克隆根目录
+$StsPython = Join-Path $StsProject '.venv\Scripts\python.exe'
 & $StsPython .\tools\mcp_live_client.py start --max-plans 160
 ```
 
@@ -44,7 +45,7 @@ Set-Location -LiteralPath $StsProject
 '@ | & $StsPython .\tools\mcp_live_client.py request $StsSession --view play
 ```
 
-每次终端调用若不共享变量，就在同一次命令中设置变量或使用上述绝对路径。PowerShell 标准输入示例使用 ASCII JSON；中文精确标签写成 JSON Unicode 转义（如 `\u5b89\u5b81`），避免默认管道编码损坏。可优先使用当前公开的卡牌实例、目标、地图节点 ID。已有 UTF-8 文件仍支持 `--file`，但不作为逐轮默认流程。
+每次终端调用若不共享变量，就在项目根目录重新设置上述变量，并保留本次返回的实际 `$StsSession`。PowerShell 标准输入示例使用 ASCII JSON；中文精确标签写成 JSON Unicode 转义（如 `\u5b89\u5b81`），避免默认管道编码损坏。可优先使用当前公开的卡牌实例、目标、地图节点 ID。已有 UTF-8 文件仍支持 `--file`，但不作为逐轮默认流程。
 
 ## 由当前模型持续游玩
 

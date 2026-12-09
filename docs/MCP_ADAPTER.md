@@ -42,6 +42,11 @@ benchmark results.
 
 ## 2. Transport and process model
 
+For first-time installation, follow [GETTING_STARTED.md](GETTING_STARTED.md).
+Its PowerShell generator emits ready-to-paste JSON using your clone and virtual
+environment paths. In the schematic example below, replace every `<project>`
+with the absolute clone directory. The placeholder is not expanded by MCP hosts.
+
 - MCP protocol revision `2025-06-18` or later.
 - stdio transport only in v1. The server runs as
   `python -m sts_harness.mcp_server` from the project root, started by the MCP
@@ -53,10 +58,10 @@ benchmark results.
   {
     "mcpServers": {
       "slay-the-spire": {
-        "command": "python",
-        "args": ["-m", "sts_harness.mcp_server", "--project", "C:\\Users\\a4503\\Documents\\Auto\\slay-the-spire-harness"],
-        "cwd": "C:\\Users\\a4503\\Documents\\Auto\\slay-the-spire-harness",
-        "env": {"PYTHONPATH": "C:\\Users\\a4503\\Documents\\Auto\\slay-the-spire-harness\\src"}
+        "command": "<project>/.venv/Scripts/python.exe",
+        "args": ["-m", "sts_harness.mcp_server", "--project", "<project>"],
+        "cwd": "<project>",
+        "env": {"PYTHONPATH": "<project>/src"}
       }
     }
   }
@@ -82,8 +87,10 @@ Attachment follows the existing live discovery contract (`live_connection.py`):
 3. Verify `game_alive` and the sidecar handshake before reporting attachment.
 
 The attachment is lazy and repairable: if no game is running when the server
-starts, the server stays up and every tool reports `GAME_NOT_RUNNING`; each
-subsequent tool call MAY re-attempt attachment from the discovery pointer under
+starts, the server stays up. `sts_status` reports `attached=false` with an
+`attach_error`; observation/action tools report `LIVE_ATTACH_UNAVAILABLE` when
+the discovery pointer is missing, or `GAME_NOT_RUNNING` when its recorded game
+has exited. Each subsequent tool call MAY re-attempt attachment under
 the same validation. The adapter MUST NOT retry attachment so aggressively that
 it interferes with game startup; a bounded retry per tool call is sufficient.
 
@@ -492,10 +499,8 @@ plan summary carries no second H1 correlation and uses its actual completion
 control state, preserving event continuity across pause/release. New executor,
 workflow/schema, view and risk sources are included in audit source fingerprints.
 
-Implementation alone does not register tools in an already running host. On
-2026-10-05 a read-only check found no STS entry in the existing global Codex
-config and no project `.codex/config.toml`; this update changes neither. To use
-direct tools later, a host must load the existing stdio server entry command
-shown in Section 2 with the project `src` PYTHONPATH. The current CLI already
-imports these source changes. No Steam/game process or UI restart is required
-for this source-only delivery, and no live-game acceptance is claimed.
+Register the stdio command from Section 2 in the MCP host, reload that connection,
+and confirm that its tool list includes `sts_plan`. Copying the skill directory
+alone does not register an MCP server. The persistent CLI is available when the
+host has no direct MCP tools. Setup, generated configuration, and initial
+read-only connection checks are covered in [GETTING_STARTED.md](GETTING_STARTED.md).
